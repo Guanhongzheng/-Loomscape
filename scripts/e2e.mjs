@@ -24,6 +24,7 @@ const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
 mkdirSync(shots, { recursive: true });
 
 let server = null;
+let browser = null;
 const results = [];
 
 function record(name, ok, detail = '') {
@@ -85,14 +86,43 @@ function stopServer() {
 }
 
 async function launch() {
-  for (const channel of ['msedge', 'chrome']) {
+  const choice = process.env.E2E_BROWSER?.trim();
+  const channels =
+    choice && choice !== 'bundled'
+      ? [choice]
+      : choice === 'bundled' || process.env.CI
+        ? []
+        : ['msedge', 'chrome'];
+
+  for (const channel of channels) {
     try {
-      return await chromium.launch({ channel, headless: true });
+      const instance = await chromium.launch({ channel, headless: true });
+      console.log(`browser: ${channel} ${instance.version()}`);
+      return instance;
     } catch {
       // try the next installed browser
     }
   }
-  return chromium.launch({ headless: true });
+  const instance = await chromium.launch({ headless: true });
+  console.log(`browser: bundled chromium ${instance.version()}`);
+  return instance;
+}
+
+/**
+ * The auth gate mounts after the auth store hydrates, so an immediate
+ * `count()` can miss it. Wait for the gate (or a short timeout when the caller
+ * only needs to handle a gate that should not normally be there).
+ */
+async function acceptGuestGate(page, timeout = 12_000) {
+  const gate = page.locator('[data-auth-gate]');
+  const visible = await gate
+    .waitFor({ state: 'visible', timeout })
+    .then(() => true)
+    .catch(() => false);
+  if (!visible) return false;
+  await gate.getByRole('button', { name: /以访客身份继续/ }).click();
+  await page.waitForTimeout(900);
+  return true;
 }
 
 async function run() {
@@ -120,7 +150,7 @@ async function run() {
     scriptSrc.slice(0, 110),
   );
 
-  const browser = await launch();
+  browser = await launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   context.setDefaultTimeout(12_000);
   context.setDefaultNavigationTimeout(25_000);
@@ -194,22 +224,23 @@ async function run() {
 
   await page.getByRole('button', { name: '对话', exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '1',
+    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '2',
   );
-  check('介绍页顶部导航可点击', (await introIndex()) === 1);
+  check('介绍页顶部导航可点击', (await introIndex()) === 2);
 
-  // The cover is slide 0, so the tour now sits at 1–4.
+  // The cover is slide 0, so the tour now sits at 1–4. "对话" is the third
+  // section (index 2); the arrows must move relative to that, not to the cover.
   await page.getByRole('button', { name: '下一页' }).click();
   await page.waitForFunction(
-    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '1',
+    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '3',
   );
-  check('介绍页下一页可点击', (await introIndex()) === 1);
+  check('介绍页下一页可点击', (await introIndex()) === 3);
 
   await page.getByRole('button', { name: '上一页' }).click();
   await page.waitForFunction(
-    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '0',
+    () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '2',
   );
-  check('介绍页上一页可点击', (await introIndex()) === 0);
+  check('介绍页上一页可点击', (await introIndex()) === 2);
 
   await page.getByRole('button', { name: '前往光标' }).click();
   await page.waitForFunction(
@@ -229,7 +260,11 @@ async function run() {
   const modalGuest = page
     .locator('[role="dialog"]')
     .getByRole('button', { name: /以访客身份继续/ });
-  if (await modalGuest.isVisible().catch(() => false)) {
+  const dialogShown = await modalGuest
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (dialogShown) {
     await modalGuest.click();
     await page.waitForTimeout(700);
   }
@@ -277,11 +312,7 @@ async function run() {
   // card chooses the matching tool tab — not just the generic create route.
   // The main flow reaches the workspace as a guest; if the gate is still up
   // (fresh profile), accept it before looking for an owner id.
-  const gate = page.locator('[data-auth-gate]');
-  if (await gate.count()) {
-    await gate.getByRole('button', { name: /以访客身份继续/ }).click();
-    await page.waitForTimeout(900);
-  }
+  await acceptGuestGate(page, 1_000);
   await page.waitForFunction(
     () => Boolean(document.querySelector('[data-user-id]')?.getAttribute('data-user-id')),
     null,
@@ -530,11 +561,7 @@ async function run() {
   const rag = await ragContext.newPage();
   await rag.goto(base + '/studio/chat', { waitUntil: 'networkidle' });
   await rag.waitForTimeout(800);
-  const ragGate = rag.locator('[data-auth-gate]');
-  if (await ragGate.count()) {
-    await ragGate.getByRole('button', { name: /以访客身份继续/ }).click();
-    await rag.waitForTimeout(900);
-  }
+  await acceptGuestGate(rag);
 
   const engineLine = await rag.locator('body').innerText();
   check('未配置端点时引擎显示未配置', engineLine.includes('云端 · 未配置'));
@@ -682,11 +709,7 @@ async function run() {
 
   await vaultPage.goto(base + '/studio/settings', { waitUntil: 'networkidle' });
   await vaultPage.waitForTimeout(800);
-  const vaultGate = vaultPage.locator('[data-auth-gate]');
-  if (await vaultGate.count()) {
-    await vaultGate.getByRole('button', { name: /以访客身份继续/ }).click();
-    await vaultPage.waitForTimeout(900);
-  }
+  await acceptGuestGate(vaultPage);
   await vaultPage.locator('input[type="password"]').first().fill('sk-vault-e2e-key-1234');
   await vaultPage.getByRole('button', { name: '保存并使用', exact: true }).click();
   await vaultPage.waitForTimeout(900);
@@ -756,11 +779,7 @@ async function run() {
     if (message.type() === 'error') errors.push(`cursor console: ${message.text()}`);
   });
   await cursorPage.goto(base + '/studio', { waitUntil: 'networkidle' });
-  const cursorGate = cursorPage.locator('[data-auth-gate]');
-  if (await cursorGate.count()) {
-    await cursorGate.getByRole('button', { name: /以访客身份继续/ }).click();
-    await cursorPage.waitForTimeout(800);
-  }
+  await acceptGuestGate(cursorPage);
   await cursorPage.goto(base + '/', { waitUntil: 'domcontentloaded' });
   // A hard reload guarantees a fresh mount: the pointer preference is read once
   // in an effect, and an in-page navigation can leave it at its initial value.
@@ -920,8 +939,13 @@ async function run() {
 
   const realErrors = errors.filter((line) => !/favicon|manifest|Download the React DevTools/i.test(line));
   check('运行过程无控制台错误', realErrors.length === 0, realErrors.slice(0, 3).join(' | '));
+}
 
-  await browser.close();
+async function closeBrowser() {
+  if (!browser) return;
+  const current = browser;
+  browser = null;
+  await current.close().catch(() => undefined);
 }
 
 await ensureServer();
@@ -930,6 +954,9 @@ try {
 } catch (error) {
   record('执行中断', false, error instanceof Error ? error.message : String(error));
 } finally {
+  // A failed check must not leave the Playwright browser connected: Node then
+  // sits in the event loop until the CI job's timeout (six hours by default).
+  await closeBrowser();
   stopServer();
 }
 

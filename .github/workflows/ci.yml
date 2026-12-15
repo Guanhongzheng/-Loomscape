@@ -14,6 +14,7 @@ jobs:
   verify:
     name: lint · types · unit · build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +29,10 @@ jobs:
 
   e2e:
     name: playwright
-    # Runs on every PR now. The script picks whichever browser exists (Edge,
-    # Chrome, then the bundled Chromium), so the same run works on a laptop and
-    # on this runner; Linux only ever takes the last branch.
+    # Runs on every PR now. CI forces the bundled Chromium installed below;
+    # locally the script may instead use an installed Edge or Chrome.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: verify
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +46,9 @@ jobs:
       - run: npx --yes playwright@1.64.1 install --with-deps chromium
       - run: npm run build
       - run: npm run test:e2e
+        timeout-minutes: 20
+        env:
+          E2E_BROWSER: bundled
       - if: always()
         uses: actions/upload-artifact@v4
         with:
