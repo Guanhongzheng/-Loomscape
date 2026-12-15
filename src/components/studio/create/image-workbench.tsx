@@ -14,6 +14,7 @@ import { renderOfflineArtwork } from '@/lib/demo';
 import { compress, downloadDataUrl } from '@/lib/image-utils';
 import { callCount, imagesPerCall, MAX_IMAGES } from '@/lib/image-limits';
 import { listProjects, relativeTime, saveProject, type Project } from '@/lib/projects';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 
 type Aspect = '1:1' | '4:3' | '3:4' | '16:9';
 
@@ -70,6 +71,11 @@ export default function ImageWorkbench() {
       .then((rows) => setArchive(rows.slice(0, 6)))
       .catch(() => setArchive([]));
   }, [user]);
+
+  useCursorHandoff('image', (handoff) => {
+    setPrompt(handoff.prompt);
+    toast('已带入 AI 光标上下文', 'success');
+  });
 
   const generate = async () => {
     const brief = prompt.trim();

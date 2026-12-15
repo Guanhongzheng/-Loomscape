@@ -87,5 +87,9 @@ export function createShakeDetector(options: ShakeOptions = {}) {
       lastT = 0;
       resetMotion();
     },
+    /** How many of the required reversals have been seen, for cursor feedback. */
+    progress() {
+      return Math.min(1, reversals / required);
+    },
   };
 }

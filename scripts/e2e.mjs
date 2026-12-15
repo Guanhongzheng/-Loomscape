@@ -172,7 +172,7 @@ async function run() {
         !building &&
         Boolean(cover) &&
         cover.checkVisibility() &&
-        (cover.textContent ?? '').includes('织境')
+        (cover.textContent ?? '').includes('LOOM SCAPE')
       );
     },
     null,
@@ -816,7 +816,7 @@ async function run() {
   }));
   check(
     'AI 光标模式默认开启并隐藏原生鼠标',
-    cursorInitial.mode && cursorInitial.pointer && cursorInitial.cursor === 'none' && cursorInitial.pill,
+    cursorInitial.mode && cursorInitial.pointer && cursorInitial.cursor === 'none' && !cursorInitial.pill,
     JSON.stringify(cursorInitial),
   );
 

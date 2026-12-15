@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AudioLines,
   BookOpen,
@@ -74,6 +74,12 @@ const TABS: TabDef[] = [
 export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTab }) {
   const [tab, setTab] = useState<CreateTab>(initialTab);
   const active = TABS.find((row) => row.id === tab) ?? TABS[0];
+
+  // The route can change ?tab= while this workspace stays mounted (for
+  // example when the AI cursor hands a selection to another tool).
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   return (
     <div>

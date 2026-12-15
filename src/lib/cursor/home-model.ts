@@ -14,19 +14,21 @@ export const GEMMA_CURSOR_REPO = 'onnx-community/gemma-3-270m-it-ONNX';
 type CursorModelSource = 'modelscope' | 'huggingface';
 let loadedSource: CursorModelSource | null = null;
 
-export type GemmaPreloadStatus = 'ready' | 'already' | 'unsupported' | 'failed' | 'skipped';
+export type GemmaLoadStatus = 'ready' | 'already' | 'unsupported' | 'failed' | 'skipped';
 
 type StageHandler = (stage: string) => void;
 
 /**
- * Load the cursor's local planner during the home loading screen.
+ * Load the cursor's local planner on demand from the AI cursor panel.
  *
- * Gemma 3 270M is WebGPU-only in this catalogue, so unsupported devices are
- * skipped instead of forced onto the WASM heap. Automated browsers are skipped
- * too: a first production visit may legitimately download 260MB, but a test run
- * should never do that.
+ * Entering the site no longer warms Gemma: the panel shows that a model needs
+ * to be loaded and calls this only when the model is requested. Gemma 3 270M
+ * is WebGPU-only in this catalogue, so unsupported devices are skipped instead
+ * of forced onto the WASM heap. Automated browsers are skipped too: a first
+ * production visit may legitimately download 260MB, but a test run should
+ * never do that.
  */
-export async function preloadCursorGemma(onStage?: StageHandler): Promise<GemmaPreloadStatus> {
+export async function loadCursorGemma(onStage?: StageHandler): Promise<GemmaLoadStatus> {
   if (typeof window === 'undefined') return 'skipped';
   if (navigator.webdriver) return 'skipped';
 
@@ -177,7 +179,7 @@ export async function planWithCursorModel(
   }
 }
 
-/** Kept for callers that specifically target the home preload. */
+/** Kept for callers that specifically target the Gemma cursor model. */
 export function planWithCursorGemma(
   task: string,
   page: CursorPageContext,

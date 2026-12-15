@@ -16,7 +16,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { HomePreview } from './home-preview';
-import { Mark } from '@/components/brand';
 
 /**
  * Slide order matches the nav: 创作 → 对话 → 底座 → 光标.
@@ -589,31 +588,29 @@ export function SlideCover({ onEnter, onLearn }: { onEnter: () => void; onLearn:
         transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
         className="flex flex-col items-center"
       >
-        <Mark className="h-12 w-12 text-ink md:h-14 md:w-14" />
-
-        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.32em] text-muted/70">
+        <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-muted/70">
           local-first · multimodal studio
         </p>
 
         <h1
-          aria-label="织境 Loomscape"
-          className="mt-4 flex items-baseline justify-center gap-[0.18em] font-serif text-[clamp(2.6rem,5.4vw,4.6rem)] leading-[1.08] tracking-tight"
+          aria-label="LOOM SCAPE"
+          style={{ wordSpacing: '0.16em' }}
+          className="mt-4 whitespace-nowrap font-serif text-[clamp(2.5rem,12vw,8.5rem)] leading-[1.02] tracking-tight text-[rgb(var(--accent))] brightness-125"
         >
-          <span className="text-[0.66em] tracking-tight text-[rgb(var(--accent))] opacity-95">Loom</span>
-          <span className="text-ink">织境</span>
-          <span className="text-[0.66em] tracking-tight text-[rgb(var(--accent))] opacity-95">scape</span>
+          LOOM SCAPE
         </h1>
 
         <p className="mt-5 max-w-[46ch] text-[15px] leading-[1.9] text-muted text-pretty">
           以 AI 对话为主体，文本、图像、影像、声音、故事五种材料在同一条时间线上，
           随时切换、互相引用。
         </p>
-        <p className="mt-2 max-w-[44ch] text-[12.5px] leading-relaxed text-muted/75">
-          数据只留在本机浏览器；没接模型时界面会标明是草稿，不假装已经生成。
-        </p>
-
         <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <Button variant="primary" size="lg" onClick={onEnter}>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={onEnter}
+            className="shadow-[0_12px_28px_-20px_rgba(116,103,151,0.45),0_0_24px_rgba(116,103,151,0.25)]"
+          >
             进入工作台
             <ArrowRight size={16} strokeWidth={1.8} />
           </Button>
@@ -621,7 +618,7 @@ export function SlideCover({ onEnter, onLearn }: { onEnter: () => void; onLearn:
             variant="ghost"
             size="lg"
             onClick={onLearn}
-            className="border border-[rgb(var(--ink))]/15 px-5 hover:bg-white/60"
+            className="border border-[rgb(var(--ink))]/20 bg-white/45 px-5 text-ink/80 backdrop-blur-md hover:bg-white/65 hover:text-ink"
           >
             了解详情
           </Button>

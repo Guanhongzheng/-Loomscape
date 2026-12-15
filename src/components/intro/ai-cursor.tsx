@@ -2,7 +2,8 @@
 
 import { motion, useReducedMotion, useTransform, type MotionValue } from 'framer-motion';
 
-const CURSOR_PATH = 'M3.5 2.5 19 11.5l-7 1.9L9.5 21 3.5 2.5Z';
+const CURSOR_PATH =
+  'M 5.45 4.20 L 17.08 8.77 Q 19.69 9.79 16.99 10.52 L 13.04 11.57 Q 11.88 11.88 11.57 13.04 L 10.52 16.99 Q 9.79 19.69 8.77 17.08 L 4.20 5.45 Q 3.40 3.40 5.45 4.20 Z';
 
 const STOPS = [0, 1 / 3, 2 / 3, 1];
 
@@ -30,13 +31,22 @@ export function AiCursor({ progress }: { progress: MotionValue<number> }) {
         transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
       >
         <div className="ai-cursor relative">
-          <span className="ai-cursor__ring" />
           <svg viewBox="0 0 24 24">
-            <path d={CURSOR_PATH} fill="rgb(var(--copper))" />
-            <path d="M4.5 4.8 8.7 17l1.8-4.3 4.2-1.1L4.5 4.8Z" fill="rgb(255 255 255 / 0.68)" />
+            <defs>
+              <linearGradient id="ai-cursor-ivory-fill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="rgb(255 255 255)" />
+                <stop offset="0.55" stopColor="rgb(248 245 255)" />
+                <stop offset="1" stopColor="rgb(230 224 245)" />
+              </linearGradient>
+            </defs>
+            <path
+              d={CURSOR_PATH}
+              fill="url(#ai-cursor-ivory-fill)"
+              stroke="rgb(var(--accent) / 0.5)"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            />
           </svg>
-          <span className="ai-cursor__tag">AI</span>
-          <span className="ai-cursor__caption">browser cursor</span>
         </div>
       </motion.div>
     </motion.div>

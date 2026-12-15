@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { listProjects, saveProject, type Project } from '@/lib/projects';
 import { remember } from '@/lib/memory';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 
 type Panel = { id: string; text: string; image?: string; note?: string };
 
@@ -29,6 +30,15 @@ export default function StoryWorkbench() {
       .then((rows) => setArchive(rows))
       .catch(() => setArchive([]));
   }, [user]);
+
+  useCursorHandoff('story', (handoff) => {
+    const incoming = (handoff.panels ?? []).filter((text) => text.trim());
+    const list = incoming.length ? incoming : [handoff.prompt];
+    const stamp = Date.now();
+    setPanels(list.slice(0, 8).map((text, index) => ({ id: `cursor_${stamp}_${index}`, text })));
+    setTitle(handoff.title?.trim() || 'AI 光标分镜');
+    toast('已带入 AI 光标分镜', 'success');
+  });
 
   const patch = (id: string, next: Partial<Panel>) => {
     setPanels((rows) => rows.map((row) => (row.id === id ? { ...row, ...next } : row)));
@@ -125,7 +135,12 @@ export default function StoryWorkbench() {
             <EmptyState title="空画布" description="加一格，写一句，再决定要不要配画面。" />
           ) : (
             panels.map((panel, index) => (
-              <div key={panel.id} className="neu rounded-2xl p-4">
+              <div
+                key={panel.id}
+                className="neu rounded-2xl p-4"
+                data-cursor-kind="story-node"
+                data-cursor-label={`故事分镜 ${index + 1}`}
+              >
                 <div className="flex gap-4">
                   <div className="w-[38%] shrink-0">
                     {panel.image ? (

@@ -19,6 +19,7 @@ import { offlineDraft, draftToText, type Tone } from '@/lib/demo';
 import { readMemoryPrefs, remember, retrieve, setMemoryPrefs, toRagSources } from '@/lib/memory';
 import { composeRagContext } from '@/lib/rag';
 import { listProjects, relativeTime, saveProject, type Project } from '@/lib/projects';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 import { cn } from '@/lib/cn';
 
 const TONES: Tone[] = ['克制', '明亮', '锋利'];
@@ -132,6 +133,11 @@ export default function TextWorkbench() {
       .then((rows) => setSaved(rows.slice(0, 4)))
       .catch(() => setSaved([]));
   }, [user]);
+
+  useCursorHandoff('text', (handoff) => {
+    setBrief(handoff.prompt);
+    toast('已带入 AI 光标上下文', 'success');
+  });
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });

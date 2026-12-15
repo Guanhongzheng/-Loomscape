@@ -7,6 +7,7 @@ import { ChannelBadge, Panel, WorkbenchHeader } from '@/components/studio/workbe
 import { textOf } from '@/components/studio/chat-parts';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 import { channelReady, needsVaultUnlock, useEndpoints } from '@/lib/endpoint-store';
 import { looksVisionCapable } from '@/lib/providers';
 import { compress } from '@/lib/image-utils';
@@ -121,6 +122,12 @@ export default function ChatWorkbench() {
     void loadEngines();
     void readMemoryPrefs().then((value) => setRagOn(value.enabled));
   }, [loadEngines]);
+
+  useCursorHandoff('chat', (handoff) => {
+    setInput(handoff.prompt);
+    if (handoff.images?.length) setAttachments(handoff.images.slice(0, 4));
+    toast('已带入 AI 光标上下文', 'success');
+  });
 
   // The embedder label used to be read once on mount, so a model that finished
   // loading a moment later left the rail claiming "哈希" while retrieval was

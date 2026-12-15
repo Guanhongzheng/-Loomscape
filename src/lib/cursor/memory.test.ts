@@ -4,6 +4,7 @@ import {
   cursorMemoryCount,
   cursorMemoryLines,
   readCursorMemory,
+  rememberCursorAction,
   rememberCursorTask,
 } from './memory';
 
@@ -40,6 +41,16 @@ describe('cursor memory', () => {
     expect(rows[0].task).toContain('打开文本创作');
     expect(rows[0].actions).toEqual(['openTool', 'fillPrompt']);
     expect(rows[0]).not.toHaveProperty('value');
+  });
+
+  it('records context action labels without planner step objects', () => {
+    rememberCursorAction('摘要（文本「标题」）', ['summarize'], '/studio');
+    const rows = readCursorMemory();
+    expect(rows[0]).toMatchObject({
+      task: '摘要（文本「标题」）',
+      actions: ['summarize'],
+      path: '/studio',
+    });
   });
 
   it('keeps newest first, deduplicates and exposes compact lines', () => {

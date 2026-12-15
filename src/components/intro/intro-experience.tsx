@@ -12,7 +12,6 @@ import { IntroBootSkeleton } from './boot-skeleton';
 import { AiCursor, AiCursorTrail } from './ai-cursor';
 import { SlideAbout, SlideCapabilities, SlideCover, SlideHero, SlideProcess } from './slides';
 import { AuthDialog } from './auth-dialog';
-import { preloadCursorGemma } from '@/lib/cursor/home-model';
 
 // Avoids the server-render warning that useLayoutEffect triggers during SSR.
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -63,13 +62,6 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
     if (user) onEnter();
     else setAuthOpen(true);
   }, [onEnter, ready, user]);
-
-  // Warm the cursor model without drawing anything: the header, the wordmark
-  // and the pager are fixed chrome now, so there is no build overlay to hide
-  // them behind.
-  useEffect(() => {
-    void preloadCursorGemma().catch(() => undefined);
-  }, []);
 
   useIsoLayoutEffect(() => {
     let seen = false;
@@ -280,16 +272,11 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
             </nav>
 
             <div className="flex items-center gap-3">
-              <span className="hidden items-center gap-2 sm:flex">
-                <span className="hidden font-mono text-[10px] uppercase tracking-[0.24em] text-muted/70 lg:inline">
-                  本地优先
-                </span>
-                <span className="h-1 w-14 overflow-hidden rounded-full bg-white/40">
-                  <span
-                    className="block h-full w-full origin-left rounded-full bg-[rgb(var(--accent))]/55 transition-transform duration-500 ease-weave"
-                    style={{ transform: `scaleX(${(index + 1) / SECTIONS.length})` }}
-                  />
-                </span>
+              <span className="hidden h-1 w-14 overflow-hidden rounded-full bg-white/40 sm:block">
+                <span
+                  className="block h-full w-full origin-left rounded-full bg-[rgb(var(--accent))]/55 transition-transform duration-500 ease-weave"
+                  style={{ transform: `scaleX(${(index + 1) / SECTIONS.length})` }}
+                />
               </span>
               <span className="font-mono text-[10px] tabular-nums text-muted/70">
                 {String(index + 1).padStart(2, '0')}
@@ -327,88 +314,110 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-5 md:pb-6">
           <div
             data-intro-chrome="pager"
-            className="nav-surface pointer-events-auto flex h-[52px] w-[560px] max-w-[calc(100vw-2rem)] items-center justify-between gap-2 rounded-full p-1.5 pl-3"
+            className="nav-surface pointer-events-auto flex h-[52px] w-[560px] max-w-[calc(100vw-2rem)] items-center justify-between gap-2 rounded-full px-3 py-1.5 sm:grid sm:grid-cols-[1fr_auto_1fr]"
           >
-            {user && !user.guest ? (
-              <div className="flex items-center gap-2.5 pr-1">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-[rgb(var(--paper))]/70 font-mono text-[10px] text-ink/70">
-                  {user.handle.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="max-w-[7rem] truncate text-[12px] text-ink/80">{user.handle}</span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:text-ink"
-              >
-                <LogIn size={13} strokeWidth={1.8} />
-                登录
-                {ready ? null : <span className="h-1 w-1 animate-pulse rounded-full bg-muted/50" />}
-              </button>
-            )}
-
-            <span className="h-5 w-px bg-[rgb(var(--line))]/70" />
-
-            <button
-              type="button"
-              aria-label="上一页"
-              onClick={() => goTo(Math.max(index - 1, 0))}
-              disabled={index === 0}
-              className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
-            >
-              <ChevronLeft size={14} strokeWidth={1.8} />
-            </button>
-
-            <div className="flex items-center gap-1">
-              {SECTIONS.map((section, i) => (
+            <div className="flex items-center justify-between gap-2">
+              {user && !user.guest ? (
+                <div className="flex items-center gap-2.5 pr-1">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-[rgb(var(--paper))]/70 font-mono text-[10px] text-ink/70">
+                    {user.handle.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="max-w-[7rem] truncate text-[12px] text-ink/80">{user.handle}</span>
+                </div>
+              ) : (
                 <button
-                  key={section.id}
                   type="button"
-                  aria-label={`前往${section.label}`}
-                  aria-current={index === i ? 'step' : undefined}
-                  onClick={() => goTo(i)}
-                  className="group grid h-6 w-6 place-items-center"
+                  onClick={() => setAuthOpen(true)}
+                  className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:text-ink"
                 >
-                  {index === i ? (
-                    <motion.span
-                      layoutId="intro-pager-active"
-                      className="h-1.5 w-5 rounded-full bg-[rgb(var(--accent))]"
-                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    />
-                  ) : (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--line))] transition-colors duration-300 group-hover:bg-muted/50" />
-                  )}
+                  <LogIn size={13} strokeWidth={1.8} />
+                  登录
+                  {ready ? null : <span className="h-1 w-1 animate-pulse rounded-full bg-muted/50" />}
                 </button>
-              ))}
+              )}
+              <span className="hidden h-5 w-px bg-[rgb(var(--line))]/70 sm:block" />
             </div>
 
-            <button
-              type="button"
-              aria-label="下一页"
-              onClick={() => goTo(Math.min(index + 1, SECTIONS.length - 1))}
-              disabled={index === SECTIONS.length - 1}
-              className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="上一页"
+                onClick={() => goTo(Math.max(index - 1, 0))}
+                disabled={index === 0}
+                className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
+              >
+                <ChevronLeft size={14} strokeWidth={1.8} />
+              </button>
+
+              <div className="flex items-center gap-1">
+                {SECTIONS.map((section, i) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    aria-label={`前往${section.label}`}
+                    aria-current={index === i ? 'step' : undefined}
+                    onClick={() => goTo(i)}
+                    className="group grid h-6 w-6 place-items-center"
+                  >
+                    {index === i ? (
+                      <motion.span
+                        layoutId="intro-pager-active"
+                        className="h-1.5 w-5 rounded-full bg-[rgb(var(--accent))]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    ) : (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--line))] transition-colors duration-300 group-hover:bg-muted/50" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-label="下一页"
+                onClick={() => goTo(Math.min(index + 1, SECTIONS.length - 1))}
+                disabled={index === SECTIONS.length - 1}
+                className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
+              >
+                <ChevronRight size={14} strokeWidth={1.8} />
+              </button>
+            </div>
+
+            <div
+              className={cn(
+                'flex items-center justify-between gap-2',
+                index === 0 && 'hidden sm:flex',
+              )}
             >
-              <ChevronRight size={14} strokeWidth={1.8} />
-            </button>
-
-            <span className="hidden px-1 text-[10.5px] tracking-wide text-muted/65 lg:inline">
-              {SECTIONS[index].label}
-            </span>
-
-            <span className="hidden h-5 w-px bg-[rgb(var(--line))]/70 sm:block" />
-
-            {index > 0 ? (
-              <Button variant="primary" size="sm" onClick={requestEnter} className="rounded-full px-4">
-                进入工作台
-                <ArrowRight size={13} strokeWidth={2} />
-              </Button>
-            ) : (
-              <span className="hidden px-2 text-[10.5px] tracking-wide text-muted/65 sm:inline">
-                滚轮 / 方向键翻阅
-              </span>
-            )}
+              <span className="hidden h-5 w-px bg-[rgb(var(--line))]/70 sm:block" />
+              <div className="flex items-center gap-1.5">
+                <span className="hidden text-[10.5px] tracking-wide text-muted/65 lg:inline">
+                  {SECTIONS[index].label}
+                </span>
+                {index > 0 ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={requestEnter}
+                    className="rounded-full px-4 shadow-[0_12px_28px_-20px_rgba(116,103,151,0.45),0_0_24px_rgba(116,103,151,0.25)]"
+                  >
+                    进入工作台
+                    <ArrowRight size={13} strokeWidth={2} />
+                  </Button>
+                ) : (
+                  <span className="hidden items-center text-muted/70 sm:flex">
+                    <span className="sr-only">滚轮 / 方向键翻阅</span>
+                    <motion.span
+                      aria-hidden="true"
+                      animate={{ x: [0, 4, 0] }}
+                      transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                    >
+                      <ArrowRight size={15} strokeWidth={1.7} />
+                    </motion.span>
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

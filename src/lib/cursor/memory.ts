@@ -42,13 +42,13 @@ export function cursorMemoryLines(limit = 4): string[] {
     .map((line) => line.slice(0, 180));
 }
 
-export function rememberCursorTask(task: string, actions: CursorAction[], path = ''): CursorMemoryEntry | null {
+function storeCursorTask(task: string, actions: string[], path: string): CursorMemoryEntry | null {
   if (typeof window === 'undefined') return null;
   const clean = task.replace(/\s+/g, ' ').trim().slice(0, 220);
   if (!clean) return null;
   const entry: CursorMemoryEntry = {
     task: clean,
-    actions: actions.map((action) => action.action).slice(0, 5),
+    actions: actions.map((action) => action.slice(0, 80)).slice(0, 5),
     path: path.slice(0, 120),
     at: Date.now(),
   };
@@ -59,6 +59,19 @@ export function rememberCursorTask(task: string, actions: CursorAction[], path =
   } catch {
     return null;
   }
+}
+
+export function rememberCursorTask(task: string, actions: CursorAction[], path = ''): CursorMemoryEntry | null {
+  return storeCursorTask(
+    task,
+    actions.map((action) => action.action),
+    path,
+  );
+}
+
+/** Context actions are not planner steps; they still belong in recent cursor tasks. */
+export function rememberCursorAction(task: string, actions: string[], path = ''): CursorMemoryEntry | null {
+  return storeCursorTask(task, actions, path);
 }
 
 export function clearCursorMemory() {
