@@ -390,15 +390,26 @@ async function run() {
   // workbenches through it so a client-side transition cannot silently break.
   const rail = page.locator('[data-shell-nav] nav');
   const railTargets = [
-    ['创作', '/studio/create'],
-    ['对话', '/studio/chat'],
-    ['社交', '/studio/social'],
-    ['设置', '/studio/settings'],
+    ['创作', '/studio/create', '创作'],
+    ['对话', '/studio/chat', '对话'],
+    ['社交', '/studio/social', '协作与社交'],
+    ['设置', '/studio/settings', '设置'],
   ];
   let railClicks = 0;
-  for (const [label, route] of railTargets) {
+  for (const [label, route, title] of railTargets) {
     await rail.getByRole('link', { name: label, exact: true }).click();
     await page.waitForURL((url) => url.pathname === route, { timeout: 8_000 });
+    // The URL changes before the route content commits. Wait for the page's
+    // own title before clicking again, otherwise a click can interrupt the
+    // previous transition and leave the chrome on an older workbench.
+    await page.waitForFunction(
+      (expected) =>
+        Array.from(document.querySelectorAll('[data-studio-title]')).some(
+          (node) => (node.textContent ?? '').trim() === expected,
+        ),
+      title,
+      { timeout: 8_000 },
+    );
     railClicks += 1;
   }
   check('桌面侧栏点击跳转', railClicks === 4, `ok=${railClicks}`);
@@ -418,6 +429,7 @@ async function run() {
         Array.from(document.querySelectorAll('[data-studio-title]')).some((node) =>
           (node.textContent ?? '').includes('访客'),
         ),
+      null,
       { timeout: 5_000 },
     )
     .catch(() => undefined);
