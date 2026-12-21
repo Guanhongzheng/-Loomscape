@@ -1,34 +1,61 @@
+import type { CSSProperties } from 'react';
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import './globals.css';
 import { Toaster } from '@/components/ui/toast';
 import { ServiceWorker } from '@/components/service-worker';
 import { MotionProvider } from '@/components/motion-provider';
 import { CursorMode } from '@/components/cursor/cursor-mode';
+import { PaletteBoot } from '@/components/palette/palette-boot';
+import { LocalDataBoot } from '@/components/local-data-boot';
+import { PreferenceBoot } from '@/components/preference-boot';
+import { NetworkLedgerBoot } from '@/components/network-ledger-boot';
+import { SpotlightTracker } from '@/components/ui/spotlight';
+import {
+  PALETTE_COOKIE,
+  paletteById,
+  paletteVars,
+  resolvePaletteId,
+  tripletToHex,
+} from '@/lib/palette';
+import { PREFERENCE_COOKIE, readPreferences } from '@/lib/preferences';
 
 export const metadata: Metadata = {
   title: {
-    default: '织境 Loomscape · 浏览器 AI 光标',
+    default: '织境 Loomscape · 本地优先的多模态工作台',
     template: '%s · 织境',
   },
   description:
-    '一个看得见、可暂停、可接管的浏览器 AI 光标。找到按钮、填写表单、滚动页面，危险动作先确认。',
+    '文本、图像、影像、声音、故事与对话在同一条时间线上；作品留在本机，登录后社交随账号跨设备同步。',
   applicationName: 'Loomscape',
   authors: [{ name: 'Loomscape' }],
-  keywords: ['创意工具', '工作台', '文本', '图像', '声音', '影像', 'Loomscape'],
+  keywords: [
+    '创意工具',
+    '工作台',
+    '多模态',
+    '本地模型',
+    'AI 光标',
+    '云端社交',
+    'RAG',
+    'Loomscape',
+  ],
   manifest: '/manifest.webmanifest',
   openGraph: {
-    title: '织境 Loomscape · 浏览器 AI 光标',
-    description: '让 AI 光标，替你在浏览器里做事。',
+    title: '织境 Loomscape · 本地优先的多模态工作台',
+    description:
+      '文本、图像、影像、声音、故事与对话在同一条时间线上；作品留在本机，云端账号让社交随设备同行。',
     type: 'website',
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: '#F2EEEA',
-  width: 'device-width',
-  initialScale: 1,
-};
+export function generateViewport(): Viewport {
+  const paletteId = resolvePaletteId(cookies().get(PALETTE_COOKIE)?.value);
+  return {
+    themeColor: tripletToHex(paletteById(paletteId).night.bg),
+    width: 'device-width',
+    initialScale: 1,
+  };
+}
 
 /**
  * Every route renders per request. The CSP nonce is generated in middleware,
@@ -104,9 +131,18 @@ const DEV_SW_CLEANUP = `
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce =
     process.env.NODE_ENV === 'development' ? headers().get('x-nonce') ?? undefined : undefined;
+  const paletteId = resolvePaletteId(cookies().get(PALETTE_COOKIE)?.value);
+  const paletteStyle = paletteVars(paletteById(paletteId)) as CSSProperties;
+  const preferences = readPreferences(cookies().get(PREFERENCE_COOKIE)?.value);
 
   return (
-    <html lang="zh-CN">
+    <html
+      lang="zh-CN"
+      data-palette={paletteId}
+      data-low-power={preferences.lowPower ? 'true' : undefined}
+      data-local-only={preferences.localOnly ? 'true' : undefined}
+      style={paletteStyle}
+    >
       <body className="min-h-[100dvh] font-sans antialiased">
         {process.env.NODE_ENV === 'development' ? (
           <script
@@ -123,6 +159,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <CursorMode />
           <Toaster />
+          <PaletteBoot />
+          <LocalDataBoot />
+          <PreferenceBoot />
+          <NetworkLedgerBoot />
+          <SpotlightTracker />
         </MotionProvider>
         <ServiceWorker />
       </body>

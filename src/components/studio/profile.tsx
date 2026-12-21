@@ -50,14 +50,14 @@ export function SidebarProfile({
   const bio = user?.bio?.trim();
 
   return (
-    <div className="mx-4 overflow-hidden rounded-[18px] border border-[rgb(var(--ink))]/10 bg-white/55 backdrop-blur-md">
-      <div className="relative h-[78px] overflow-hidden bg-[linear-gradient(150deg,#e7e0f0,#f2eeea_58%,#e3dced)]">
+    <div className="mx-4 overflow-hidden rounded-panel border border-[rgb(var(--ink))]/10 bg-white/55 backdrop-blur-md">
+      <div className="profile-cover relative h-[78px] overflow-hidden">
         <div
           aria-hidden="true"
           className="absolute inset-0 opacity-70"
           style={{
             backgroundImage:
-              'linear-gradient(rgba(61,54,72,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(61,54,72,0.055) 1px, transparent 1px)',
+              'linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)',
             backgroundSize: '14px 14px',
             transform: 'rotate(-8deg) scale(1.35)',
           }}
@@ -65,7 +65,7 @@ export function SidebarProfile({
       </div>
 
       <div className="relative -mt-[30px] flex justify-center">
-        <span className="grid h-[62px] w-[62px] place-items-center overflow-hidden rounded-full border-[3px] border-white/80 bg-[radial-gradient(circle_at_35%_30%,#ffffff,#f2eeea_55%,#e4deeb)] font-serif text-[24px] text-[rgb(var(--accent))] shadow-[0_10px_24px_-14px_rgba(0,0,0,0.8)]">
+        <span className="profile-avatar grid h-[62px] w-[62px] place-items-center overflow-hidden rounded-full border-[3px] border-white/80 font-serif text-headline text-[rgb(var(--accent))] shadow-[0_10px_24px_-14px_rgba(0,0,0,0.8)]">
           {user?.avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={user.avatar} alt="" className="h-full w-full object-cover" />
@@ -77,17 +77,17 @@ export function SidebarProfile({
 
       <div className="px-3.5 pb-3 pt-1.5 text-center">
         <div className="flex items-center justify-center gap-1.5">
-          <span className="max-w-[8.5rem] truncate text-[15px] font-semibold">{name}</span>
+          <span className="max-w-[8.5rem] truncate text-large font-semibold">{name}</span>
           {user ? (
-            <span className="rounded-full border border-[rgb(var(--accent))]/35 px-1.5 py-[1px] text-[8px] text-[rgb(var(--accent))]">
-              本地
+            <span className="rounded-full border border-[rgb(var(--accent))]/35 px-1.5 py-[1px] text-micro text-[rgb(var(--accent))]">
+              {user.guest ? '访客' : '云端'}
             </span>
           ) : null}
         </div>
-        <div className="mt-1 font-mono text-[10px] tracking-[0.08em] text-muted/80">
-          {user ? `@${user.uid}` : '这台设备上的账号'}
+        <div className="mt-1 font-mono text-meta tracking-[0.08em] text-muted/80">
+          {user ? `@${user.uid}` : '尚未登录云端账号'}
         </div>
-        <p className="mt-1.5 min-h-[15px] text-[11px] leading-relaxed text-ink/65">
+        <p className="mt-1.5 min-h-[15px] text-meta leading-relaxed text-ink/65">
           {bio ? `「${bio}」` : '还没有个签'}
         </p>
 
@@ -96,7 +96,7 @@ export function SidebarProfile({
             <button
               type="button"
               onClick={onEdit}
-              className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-[10.5px] text-ink/80 transition-colors hover:bg-white"
+              className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-meta text-ink/80 transition-colors hover:bg-white"
             >
               <Pencil size={11} strokeWidth={1.8} />
               编辑资料
@@ -105,7 +105,7 @@ export function SidebarProfile({
             <button
               type="button"
               onClick={onLogin}
-              className="flex h-7 flex-1 items-center justify-center rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-[10.5px] text-ink/80 transition-colors hover:bg-white"
+              className="flex h-7 flex-1 items-center justify-center rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-meta text-ink/80 transition-colors hover:bg-white"
             >
               登录 / 注册
             </button>
@@ -126,9 +126,9 @@ export function SidebarProfile({
           <button
             type="button"
             onClick={onLogin}
-            className="mt-1 w-full rounded-full py-1 text-[10px] text-muted/70 transition-colors hover:text-ink/80"
+            className="mt-1 w-full rounded-full py-1 text-meta text-muted/70 transition-colors hover:text-ink/80"
           >
-            登录 / 注册（访客数据会留在本机）
+            升级为云端账号（访客数据留在本机）
           </button>
         ) : null}
       </div>
@@ -189,7 +189,7 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
     setBusy(true);
     setError('');
     try {
-      await updateProfile({ displayName: name, bio, avatar });
+      await updateProfile({ displayName: name, bio, avatar: avatar ?? '' });
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '保存失败');
@@ -199,18 +199,18 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <div
-      className="fixed inset-0 z-[320] grid place-items-center bg-[rgb(var(--ink))]/55 px-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[320] grid place-items-center bg-black/55 px-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="编辑资料"
       onClick={onClose}
     >
       <div
-        className="w-[min(92vw,380px)] rounded-2xl border border-white/60 bg-[rgb(var(--paper))] p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)]"
+        className="w-[min(92vw,380px)] rounded-card border border-white/60 bg-[rgb(var(--paper))] p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-ink">编辑资料</h2>
+          <h2 className="text-large font-semibold text-ink">编辑资料</h2>
           <button
             type="button"
             onClick={onClose}
@@ -222,7 +222,7 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-black/5 bg-[radial-gradient(circle_at_35%_30%,#ffffff,#f2eeea_55%,#e4deeb)] font-serif text-[22px] text-[rgb(var(--accent))]">
+          <span className="profile-avatar grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border border-black/5 font-serif text-headline text-[rgb(var(--accent))]">
             {avatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={avatar} alt="" className="h-full w-full object-cover" />
@@ -234,7 +234,7 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-[11px] text-ink/80 transition-colors hover:bg-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/70 px-3 py-1.5 text-meta text-ink/80 transition-colors hover:bg-white"
             >
               <Camera size={12} />
               选择图片
@@ -243,12 +243,12 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
               <button
                 type="button"
                 onClick={() => setAvatar(undefined)}
-                className="ml-2 text-[10.5px] text-muted transition-colors hover:text-ink"
+                className="ml-2 text-micro text-muted transition-colors hover:text-ink"
               >
                 恢复默认
               </button>
             ) : null}
-            <p className="mt-1.5 text-[9.5px] leading-relaxed text-muted/70">
+            <p className="mt-1.5 text-micro leading-relaxed text-muted/70">
               ≤2MB，自动压到 256×256；只存一张，不保留历史
             </p>
           </div>
@@ -265,34 +265,34 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
         </div>
 
         <label className="mt-4 block">
-          <span className="text-[10px] tracking-[0.14em] text-muted">名字</span>
+          <span className="text-micro tracking-[0.14em] text-muted">名字</span>
           <input
             value={name}
             maxLength={24}
             onChange={(event) => setName(event.target.value)}
             placeholder={user?.handle ?? '你的名字'}
-            className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-white/60 px-3 text-[12.5px] text-ink outline-none focus:border-[rgb(var(--copper))]/60 focus-visible:outline-none"
+            className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-white/60 px-3 text-small text-ink outline-none focus:border-[rgb(var(--copper))]/60 focus-visible:outline-none"
           />
         </label>
 
         <label className="mt-3 block">
-          <span className="text-[10px] tracking-[0.14em] text-muted">个签</span>
+          <span className="text-micro tracking-[0.14em] text-muted">个签</span>
           <input
             value={bio}
             maxLength={40}
             onChange={(event) => setBio(event.target.value)}
             placeholder="一句话介绍自己"
-            className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-white/60 px-3 text-[12.5px] text-ink outline-none focus:border-[rgb(var(--copper))]/60 focus-visible:outline-none"
+            className="mt-1 h-9 w-full rounded-lg border border-black/10 bg-white/60 px-3 text-small text-ink outline-none focus:border-[rgb(var(--copper))]/60 focus-visible:outline-none"
           />
         </label>
 
-        {error ? <p className="mt-2 text-[10.5px] text-[#a54a3c]">{error}</p> : null}
+        {error ? <p className="mt-2 text-micro text-[#a54a3c]">{error}</p> : null}
 
         <div className="mt-4 flex gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 flex-1 rounded-full border border-black/10 text-[12px] text-muted transition-colors hover:text-ink"
+            className="h-9 flex-1 rounded-full border border-black/10 text-small text-muted transition-colors hover:text-ink"
           >
             取消
           </button>
@@ -301,7 +301,7 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
             onClick={() => void save()}
             disabled={busy}
             className={cn(
-              'h-9 flex-1 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 text-[12px] font-medium text-[rgb(var(--accent))] backdrop-blur-md transition-colors hover:bg-white/85',
+              'btn-primary h-9 flex-1 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 text-small font-medium text-[rgb(var(--accent))] backdrop-blur-md transition-colors hover:bg-white/85',
               busy ? 'opacity-60' : 'hover:opacity-90',
             )}
           >

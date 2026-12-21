@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Message } from 'ai';
-import { cloudTurns, sourcesOf, timeAgo } from '@/app/studio/chat/parts';
+import { cloudTurns, retrievalAnswer, sourceLabel, sourcesOf, timeAgo } from '@/app/studio/chat/parts';
 import type { ChatTurn } from '@/lib/chats';
 
 const hit = (id: string) => ({ record: { id, text: 't', source: undefined } }) as never;
@@ -46,6 +46,45 @@ describe('sourcesOf', () => {
     const map = sourcesOf(turns);
     expect(map.get(0)?.[0].record.id).toBe('x');
     expect(map.has(1)).toBe(false);
+  });
+});
+
+describe('source labels', () => {
+  it('marks a document summary card without inventing a chunk number', () => {
+    const card = {
+      record: {
+        id: 'card-1',
+        text: '摘要：夜里的旧书店',
+        source: { docId: 'doc-1', docTitle: '旧书店', chunk: 0, total: 1, card: true },
+      },
+      score: 0.8,
+    } as never;
+
+    expect(sourceLabel(card)).toBe('《旧书店》摘要');
+    expect(retrievalAnswer([card])).toContain('《旧书店》摘要');
+    expect(retrievalAnswer([card])).not.toContain('片段 1/1');
+  });
+
+  it('labels generated project, chat and profile cards', () => {
+    const generated = (origin: string) => ({
+      record: {
+        id: origin,
+        text: '摘要',
+        source: {
+          docId: `${origin}:1`,
+          docTitle: '案例',
+          chunk: 0,
+          total: 1,
+          card: true,
+          origin,
+        },
+      },
+      score: 0.7,
+    }) as never;
+
+    expect(sourceLabel(generated('project'))).toBe('《案例》项目卡');
+    expect(sourceLabel(generated('chat'))).toBe('《案例》会话卡');
+    expect(sourceLabel(generated('profile'))).toBe('长期画像');
   });
 });
 

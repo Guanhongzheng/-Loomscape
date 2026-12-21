@@ -3,12 +3,11 @@
 import { create } from 'zustand';
 
 /**
- * Unread bookkeeping for conversations.
+ * Unread and announcement bookkeeping.
  *
- * Counts are derived from `seenAt` rather than kept as a running total: the
- * authoritative messages live in IndexedDB, so a count that only increments on
- * live events drifts as soon as a tab is closed or the page reloads. The store
- * persists the watermark; the caller recounts against it.
+ * Cloud social recounts messages against server-side read watermarks and writes
+ * counts here, so the sidebar badge survives reloads and tab switches. The
+ * watermark helpers remain for announcement state and already-persisted data.
  */
 
 const STORAGE_KEY = 'loomscape:unread';

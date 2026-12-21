@@ -20,12 +20,13 @@ import {
   type ModelDtype,
   type ModelSource,
   type ResidentInfo,
+  sourceFor,
 } from './engines';
 import { describeError } from './errors';
 import { createDownloadProgress } from './download-progress';
 import { residentCap, threadCap } from './scheduling';
-import { createReasoningFilter, createStopFilter, promptFor } from './local-prompts';
-import { isWeightRequest, weightFile, weightShards } from './weights';
+import { chatMessages, createReasoningFilter, createStopFilter, promptFor } from './local-prompts';
+import { isWeightRequest, listedWeightShards, weightFile } from './weights';
 import {
   acquireModelLock,
   claimedElsewhere,
@@ -50,6 +51,27 @@ import {
  * with webpack breaks on import.meta inside onnxruntime, so the file is copied
  * at build time and treated as an external module.
  */
+type RuntimeLoader = {
+  from_pretrained: (repo: string, options?: Record<string, unknown>) => Promise<any>;
+};
+
+type ConditionalProcessor = {
+  tokenizer: unknown;
+  apply_chat_template: (messages: unknown, options?: Record<string, unknown>) => unknown;
+  (prompt: string): Promise<Record<string, unknown>>;
+  dispose?: () => Promise<unknown> | unknown;
+};
+
+type ConditionalHandle = {
+  kind: 'conditional';
+  processor: ConditionalProcessor;
+  model: {
+    generate: (options: Record<string, unknown>) => Promise<unknown>;
+    dispose?: () => Promise<unknown> | unknown;
+  };
+  dispose: () => Promise<void>;
+};
+
 type RuntimeModule = {
   env: {
     allowLocalModels: boolean;
@@ -68,6 +90,9 @@ type RuntimeModule = {
     };
   };
   pipeline: (task: string, model: string, options: Record<string, unknown>) => Promise<unknown>;
+  AutoProcessor: RuntimeLoader;
+  Qwen3_5ForConditionalGeneration?: RuntimeLoader;
+  Gemma4ForConditionalGeneration?: RuntimeLoader;
   TextStreamer: new (
     tokenizer: unknown,
     options: {
@@ -415,7 +440,8 @@ async function loadPipeline(model: LocalModel, options: LoadOptions): Promise<{ 
 }
 
 async function acquire(model: LocalModel, options: LoadOptions): Promise<{ pipe: any; backend: Backend }> {
-  const mod = await runtime(options.source);
+  const source = sourceFor(model, options.source);
+  const mod = await runtime(source);
   const backend = await detectBackend(options.backendPreference);
   const precision = options.precision ?? 'fp16';
   // A decoder whose int8 file exceeds the 4GB heap has no WASM path at all;
@@ -450,7 +476,8 @@ async function acquire(model: LocalModel, options: LoadOptions): Promise<{ pipe:
     sharing,
     threadCap(profile, model.task),
   );
-  const key = `${pipelineTask(model.task)}:${model.repo}:${dtype}:${backend}:${threads}`;
+  const engineKey = model.conditionalClass ?? pipelineTask(model.task);
+  const key = `${engineKey}:${model.repo}:${dtype}:${backend}:${threads}`;
   const next: ResidentInfo = {
     modelId: model.id,
     task: model.task,
@@ -562,10 +589,47 @@ async function acquire(model: LocalModel, options: LoadOptions): Promise<{ pipe:
   };
 
   const task = (async () => {
+    if (model.conditionalClass) {
+      const loader = mod[model.conditionalClass];
+      if (!loader || !mod.AutoProcessor) {
+        throw new Error(`${model.label} 需要更新 Transformers.js 运行时后才能加载`);
+      }
+      const processor = (await mod.AutoProcessor.from_pretrained(model.repo, {
+        revision: revisionOf(source),
+      })) as ConditionalProcessor;
+      // Qwen3.5's card configures the three sub-models independently; all three
+      // publish the chosen precision in this repo, so the same dtype is valid
+      // for each. Gemma 4 accepts a single dtype string.
+      const dtypeOptions =
+        model.conditionalClass === 'Qwen3_5ForConditionalGeneration'
+          ? {
+              decoder_model_merged: dtype,
+              embed_tokens: dtype,
+              vision_encoder: dtype,
+            }
+          : dtype;
+      const instance = await loader.from_pretrained(model.repo, {
+        dtype: dtypeOptions,
+        device: backend === 'webgpu' ? 'webgpu' : 'wasm',
+        revision: revisionOf(source),
+        progress_callback: onProgress,
+      });
+      const handle: ConditionalHandle = {
+        kind: 'conditional',
+        processor,
+        model: instance,
+        dispose: async () => {
+          await instance.dispose?.();
+          await processor.dispose?.();
+        },
+      };
+      return handle;
+    }
+
     const pipe = await mod.pipeline(pipelineTask(model.task), model.repo, {
       dtype,
       device: backend === 'webgpu' ? 'webgpu' : 'wasm',
-      revision: revisionOf(options.source),
+      revision: revisionOf(source),
       progress_callback: onProgress,
       // Both default to on. For a decoder they pre-allocate a planner sized by
       // the graph's peak, which is what pushes the tab towards the 4GB wasm
@@ -641,7 +705,12 @@ export type CacheStats = {
  * measured, which is why `bytes` can be lower than the model card claims.
  */
 export async function scanModelCache(
-  models: Array<{ id: string; repo: string } & { weightSplit?: LocalModel['weightSplit'] }>,
+  models: Array<{
+    id: string;
+    repo: string;
+    weightSplit?: LocalModel['weightSplit'];
+    weightFiles?: LocalModel['weightFiles'];
+  }>,
 ): Promise<Record<string, CacheStats>> {
   const result: Record<string, CacheStats> = {};
   for (const model of models) {
@@ -695,10 +764,11 @@ export async function scanModelCache(
       row.bytes = Object.values(sizes).reduce((sum, size) => sum + size, 0);
       // A precision counts as downloaded only when every shard is on disk.
       const expected = (dtype: ModelDtype) =>
-        (model.weightSplit?.[dtype] ?? { files: 1 }).files;
-      row.q8 = weightShards(paths, 'q8') >= expected('q8');
-      row.fp16 = weightShards(paths, 'fp16') >= expected('fp16');
-      row.q4f16 = weightShards(paths, 'q4f16') >= expected('q4f16');
+        model.weightFiles?.[dtype]?.length ?? (model.weightSplit?.[dtype] ?? { files: 1 }).files;
+      row.q8 = listedWeightShards(paths, 'q8', model.weightFiles?.q8) >= expected('q8');
+      row.fp16 = listedWeightShards(paths, 'fp16', model.weightFiles?.fp16) >= expected('fp16');
+      row.q4f16 =
+        listedWeightShards(paths, 'q4f16', model.weightFiles?.q4f16) >= expected('q4f16');
 
       const previous = index[model.id];
       const stale =
@@ -756,13 +826,22 @@ export async function removeModel(repo: string): Promise<number> {
   return hits.length;
 }
 
+/**
+ * Feature-extraction pooling. BGE uses CLS, the older generic embedders use
+ * mean, and Qwen3-Embedding explicitly needs the last token. Keeping the
+ * legacy fallback here means existing models stay unchanged.
+ */
+export function poolingFor(model: LocalModel): 'cls' | 'mean' | 'last_token' {
+  return model.pooling ?? (model.repo.includes('bge') ? 'cls' : 'mean');
+}
+
 export async function embedTexts(
   model: LocalModel,
   texts: string[],
   options: LoadOptions,
 ): Promise<{ vectors: number[][]; backend: Backend }> {
   const { pipe, backend } = await loadPipeline(model, options);
-  const pooling = model.repo.includes('bge') ? 'cls' : 'mean';
+  const pooling = poolingFor(model);
   const run = pipe as (input: string[], options: Record<string, unknown>) => Promise<{
     tolist?: () => number[][];
   }>;
@@ -783,34 +862,67 @@ export async function streamLocal(options: {
   onToken: (text: string) => void;
   signal?: AbortSignal;
 }): Promise<string> {
-  const mod = await runtime(options.source);
+  const source = sourceFor(options.model, options.source);
+  const mod = await runtime(source);
   const { pipe, backend } = await loadPipeline(options.model, {
-    source: options.source,
+    source,
     backendPreference: options.backendPreference,
     precision: options.precision,
     report: true,
   });
 
   let produced = '';
-  const runner = pipe as {
-    tokenizer: unknown;
-    (prompt: string, options: Record<string, unknown>): Promise<unknown>;
-  };
-
   const stop = createStopFilter((text) => {
     produced += text;
     options.onToken(text);
   });
   const filter = createReasoningFilter((text) => stop.push(text));
+  const streamerFor = (tokenizer: unknown) =>
+    new mod.TextStreamer(tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: true,
+      callback_function: (chunk: string) => {
+        if (options.signal?.aborted) throw new Error('已停止');
+        filter.push(chunk);
+      },
+    });
 
-  const streamer = new mod.TextStreamer(runner.tokenizer, {
-    skip_prompt: true,
-    skip_special_tokens: true,
-    callback_function: (chunk: string) => {
-      if (options.signal?.aborted) throw new Error('已停止');
-      filter.push(chunk);
-    },
-  });
+  if (options.model.conditionalClass) {
+    const handle = pipe as ConditionalHandle;
+    const prompt = handle.processor.apply_chat_template(
+      chatMessages(options.system, options.turns),
+      {
+        add_generation_prompt: true,
+        enable_thinking: false,
+      },
+    );
+    if (typeof prompt !== 'string' || !prompt) {
+      throw new Error(`${options.model.label} 的聊天模板没有生成文本输入`);
+    }
+    const inputs = await handle.processor(prompt);
+    const streamer = streamerFor(handle.processor.tokenizer);
+
+    await exclusive(options.model.id, () =>
+      handle.model.generate({
+        ...inputs,
+        max_new_tokens: options.maxTokens ?? 512,
+        do_sample: true,
+        temperature: options.temperature ?? 0.7,
+        top_p: 0.9,
+        repetition_penalty: 1.1,
+        streamer,
+      }),
+    );
+    filter.flush();
+    stop.flush();
+    return produced;
+  }
+
+  const runner = pipe as {
+    tokenizer: unknown;
+    (prompt: string, options: Record<string, unknown>): Promise<unknown>;
+  };
+  const streamer = streamerFor(runner.tokenizer);
 
   await exclusive(options.model.id, () =>
     runner(

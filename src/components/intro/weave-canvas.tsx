@@ -18,6 +18,10 @@ export function WeaveCanvas({ className }: { className?: string }) {
     let frame = 0;
     let cleanup = () => {};
 
+    // Low-power mode intentionally skips the WebGL field altogether; the
+    // static palette background is enough for the entry story.
+    if (document.documentElement.dataset.lowPower === 'true') return;
+
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     (async () => {
@@ -93,9 +97,9 @@ export function WeaveCanvas({ className }: { className?: string }) {
         uniforms: {
           uTime: { value: 0 },
           uPointer: { value: new THREE.Vector2(0, 0) },
-          uInk: { value: new THREE.Color('#332a49') },
-          uCopper: { value: new THREE.Color('#7f6fae') },
-          uOpacity: { value: 0.3 },
+          uInk: { value: new THREE.Color('#8f84b5') },
+          uCopper: { value: new THREE.Color('#d2aa86') },
+          uOpacity: { value: 0.24 },
         },
         vertexShader: /* glsl */ `
           uniform float uTime;
@@ -147,6 +151,31 @@ export function WeaveCanvas({ className }: { className?: string }) {
       mesh.rotation.x = -0.27;
       mesh.rotation.z = -0.1;
       scene.add(mesh);
+
+      const readPaletteTriplet = (name: string) => {
+        const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        const parts = raw.split(/\s+/).map(Number);
+        if (parts.length < 3 || parts.slice(0, 3).some((part) => Number.isNaN(part))) return null;
+        return parts.slice(0, 3) as [number, number, number];
+      };
+
+      const applyPaletteColors = () => {
+        const ink = readPaletteTriplet('--pal-night-accent');
+        const copper = readPaletteTriplet('--pal-night-copper');
+        if (ink) material.uniforms.uInk.value.setRGB(ink[0] / 255, ink[1] / 255, ink[2] / 255);
+        if (copper) {
+          material.uniforms.uCopper.value.setRGB(copper[0] / 255, copper[1] / 255, copper[2] / 255);
+        }
+      };
+      applyPaletteColors();
+
+      // The palette store writes CSS properties on <html>; repaint the threads
+      // from those same values so the 3D field follows the color cards.
+      const paletteObserver = new MutationObserver(applyPaletteColors);
+      paletteObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'data-palette'],
+      });
 
       const pointer = new THREE.Vector2(0, 0);
       const target = new THREE.Vector2(0, 0);
@@ -208,6 +237,7 @@ export function WeaveCanvas({ className }: { className?: string }) {
         document.removeEventListener('visibilitychange', onVisibility);
         window.removeEventListener('pointermove', onPointerMove);
         resizeObserver.disconnect();
+        paletteObserver.disconnect();
         geometry.dispose();
         material.dispose();
         renderer.dispose();

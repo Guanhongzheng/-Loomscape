@@ -1,0 +1,163 @@
+# Loomscape 设计规范
+
+这份规范约束工作台的日常界面。首页的叙事场景、AI 光标和动画装置可以有更强的表现力，但进入工作台后，按钮、卡片、间距和字体层级使用同一套尺度。
+
+## 基础原则
+
+1. **一个页面只有一个视觉主角。** 页面标题在顶栏，内容区用分组标题和操作按钮，不再重复页面标题或编号。
+2. **操作可见，不依赖悬停。** 保存、下载、删除、清空等动作必须常显；只有装饰性提示可以随悬停出现。
+3. **状态用词统一。** 使用“本机、云端、离线、纯本机”四类状态语言，具体状态词由 `src/lib/runtime-status.ts` 维护。
+4. **少一层装饰。** 避免在卡片上再套卡片、在按钮旁再加深色标签；优先级靠字号、留白和颜色，而不是靠更多边框。
+5. **可恢复优先。** 破坏性动作二次确认；编辑器优先保存草稿；失败后给出明确的下一步。
+
+## 颜色与表面
+
+- 颜色 token 来自 `src/app/globals.css`：`--paper`、`--surface`、`--sunken`、`--ink`、`--muted`、`--line`、`--accent`、`--copper`。工作台通过 `.studio-dark` 覆盖到对应色卡的夜间表面。
+- 深色工作台使用 `neu` / `neu-sm` / `neu-inset` 三档表面。卡片不要再叠加多层 `backdrop-blur`；外壳的主区域已经不使用额外模糊。
+- 正文和重要标签必须使用 `--ink` 或 `--muted` 的实色，不依赖低透明度的 `text-white/30` 一类颜色表达信息。状态色只做点缀，不能是唯一的信息载体。
+- 新增颜色先考虑 palette token，不要硬编码新的紫/灰/米色。
+
+## 字体层级
+
+语义 token 定义在 `tailwind.config.ts` 的 `fontSize` 中，组件优先使用右侧名称而不是 `text-[18px]`。
+
+| Token | 字号 / 行高 | 用途 |
+| --- | --- | --- |
+| `text-display` | 30px / 1.2 | 总览大标题、少量空状态主视觉 |
+| `text-headline` | 24px / 1.25 | 少量投稿式标题、较大数字 |
+| `text-title` | 20px / 1.35 | 区块标题、项目标题、弹窗标题 |
+| `text-subtitle` | 17px / 1.4 | 次级区块标题 |
+| `text-large` | 15px / 1.5 | 大按钮、少量强调文本 |
+| `text-section` | 14px / 1.45 | 卡片标题、表单分组标题 |
+| `text-body` | 13.5px / 1.55 | 正文、表单输入、按钮（md） |
+| `text-small` | 12.5px / 1.5 | 说明、表单标签、辅助操作 |
+| `text-meta` | 11.5px / 1.45 | 时间、数量、状态说明 |
+| `text-micro` | 10.5px / 1.4 | 仅用于徽标/极小辅助标记，不要承载主要信息 |
+
+规则：
+
+- 主要信息至少使用 `text-body`；`text-meta` 用于补充信息，`text-micro` 只用于计数徽标或装饰性代码。
+- 不在普通工作台界面新增 `text-[Npx]`；确需特殊尺寸时先补充到上面的 scale。
+- 字体族：中文界面正文使用 YaHei 栈；`font-mono` 只用于 ID、时间、代码、数字对齐，不再用于整段说明或按钮标签。
+- 深色和浅色界面使用同一套层级。不要因为换色卡而改变字号层级。
+
+## 间距
+
+统一使用 Tailwind 的 4px 网格，常用台阶：
+
+`4 / 8 / 12 / 16 / 20 / 24 / 32 / 40`
+
+| 场景 | 标准 |
+| --- | --- |
+| 工作台页面左右留白 | 手机 16px、平板 32px、桌面 40px |
+| 页面顶部与分组之间 | `mb-5` / `space-y-5` |
+| 设置页大组之间 | `space-y-8` |
+| 卡片内部 | 手机 `p-5`、桌面 `md:p-6`；Panel 自动遵守 |
+| 卡片与卡片之间 | `gap-5` 或 `space-y-5` |
+| 表单控件内部与控件之间 | 控件间距 `gap-2` / `gap-3`，标签与输入 `mb-2` |
+| 小标签和图标 | `gap-1.5` |
+
+规则：
+
+- 不引入 `p-[17px]`、`gap-[13px]` 这样的零散间距；组件内需要新的节奏时优先选 4px 网格上的已有值。
+- 卡片之间要有 20px 左右的呼吸感；同一张卡内不要把 8px 和 16px 的间隔随意混用。
+- 移动端优先减少横向留白，不缩小文字和点击区域。
+
+## 圆角
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `rounded-control` | 12px | 按钮、输入框、Tab、小型控件 |
+| `rounded-card` | 16px | 普通卡片、Panel、空状态 |
+| `rounded-panel` | 20px | 大型浮层、侧栏卡片、导航容器 |
+| `rounded-modal` | 26px | Dialog / 工作台弹窗 |
+
+按钮无论大小都使用 `rounded-control`；需要胶囊形态的筛选 chip 可以继续使用 `rounded-full`。
+
+## 按钮
+
+唯一标准入口是 `src/components/ui/button.tsx` 和 `button-link.tsx`。业务页面不再手写按钮的布局、高度和圆角。
+
+| Variant | 使用场景 |
+| --- | --- |
+| `primary` | 每个区域唯一的主操作：开始创作、继续、确认保存 |
+| `soft` | 次要但明确的动作：导出、刷新、次要提交 |
+| `outline` | 低干扰的次级动作、链接式按钮、行内操作 |
+| `ghost` | 取消、关闭、不抢占注意力的动作 |
+| `inset` | 全局/面板内部的辅助动作 |
+
+尺寸：
+
+| Size | 高度 | 文字 | 用途 |
+| --- | --- | --- | --- |
+| `sm` | 36px | `text-small` | 卡片内操作、工具栏、紧凑链接 |
+| `md` | 44px | `text-body` | 主要按钮、表单提交（触屏安全） |
+| `lg` | 52px | `text-large` | 首页/大弹窗的关键动作 |
+| `icon` | 40px | — | 只有一个图标的按钮 |
+
+按钮规则：
+
+- 优先使用 `Button`；需要导航时使用 `ButtonLink`，不要复制两套样式。
+- 图标按钮必须有 `aria-label`；图标和文字同时出现时，文字必须说明动作。
+- 主要操作不放在悬停层里；禁用状态必须能看出原因，不用低对比度代替解释。
+- 破坏性操作使用明确的文案和确认，不能只换一个红色图标。
+- 连接操作使用 `Link` / `ButtonLink`，动作使用 `Button`；不要用链接伪装动作，也不要用按钮做路由跳转。
+
+## 卡片
+
+- 标准卡片是 `Panel`（`src/components/studio/workbench.tsx`）：`rounded-card`、`neu` 表面、`p-5 md:p-6`、标题 `text-section`、提示 `text-small`。
+- 自定义卡片复用 `neu`/`neu-flat`、`rounded-card`、`p-5 md:p-6`；避免在 `Panel` 内再嵌套一张完整卡片。
+- 一个卡片只承载一种阅读任务。标题、说明、主要操作和次要操作的关系保持一致：标题在上，说明紧随，操作用明确的按钮，不把帮助文字做成按钮。
+- 图片/素材卡片优先使用清晰的边框和固定比例；不要用玻璃模糊遮住内容。
+- 归档、列表等重复项目使用 `list-row` 节奏：`px-5 py-4` 或 `px-4 py-3`，行间用 1px line，hover 只做轻微表面变化。
+
+## 表单与控件
+
+- 表单控件统一来自 `field.tsx`：`rounded-control`、`text-body`、边框与聚焦光晕一致。
+- 标签 `text-small`、提示 `text-small`，帮助文字不抢主输入。
+- `Segmented`、`Switch`、`Slider` 使用 36–44px 的触控高度；开关和分段控件同样遵循减少动效设置。
+- 表单提交按钮位于内容底部，手机和桌面都不依赖横向滚动。
+
+## 弹窗与层级
+
+- 标准 Dialog 使用 `rounded-modal`、`p-6 md:p-7`，标题 `text-title`，说明 `text-small`。
+- 弹窗打开时锁定主题；关闭时焦点回到触发点，且使用 `preventScroll`，不能把滚动位置拉回页面顶部。
+- 焦点在弹窗内循环；Escape 关闭；遮罩可点击关闭。
+- 首页登录/色卡弹窗保持浅色画布，工作台内弹窗保持深色语境，避免跨层混色。
+- AI 光标永远位于普通工作台浮层之上；它的提示条只在进入时短暂出现，退出通过 Esc 和菜单中的明确入口完成。
+
+## 动效
+
+- 交互反馈集中在 150–300ms；只使用 `transform`、`opacity` 和颜色属性。
+- `prefers-reduced-motion` 与低功耗模式会关闭装饰性动画；组件里的 Framer Motion 过渡也要读取 `useReducedMotion()`。
+- 不新增持续循环动画；装饰性的 3D/光效放在首页和低功耗开关之外。
+- 卡片追光只描边、不铺满卡面：指针位置写入 `--spot-x/--spot-y`，边缘高光由径向渐变和矩形遮罩生成；触控设备与低功耗模式不启用。
+- 磁吸按钮只作用于共用 `Button`/`ButtonLink`：最大位移 6px，按下缩至 0.96，松开由弹簧回到原位；减少动效时关闭位移和按压缩放。实现见 `src/components/ui/magnetic.ts` 与 `src/lib/magnetic.ts`。
+- 原位展开用于记忆卡：详情从卡片当前行高展开，关闭时回到原始高度；减少动效时立即切换，不播放高度过渡。
+
+## 可访问性检查表
+
+- 键盘能到达所有操作；焦点样式可见。
+- 按钮有可读名称；纯图标按钮有 `aria-label`。
+- 对话框有标题、焦点循环、Esc 关闭、焦点归还。
+- 触屏主要操作 ≥44px；行内小操作 ≥32px。
+- 文本和背景达到可读对比度；颜色不是唯一提示。
+- 页面有唯一可见标题；跳转主内容链接可用。
+- 动画在减少动效设置下不会阻止操作。
+
+## 代码入口
+
+| 规范 | 入口 |
+| --- | --- |
+| Typography / radius token | `tailwind.config.ts` |
+| Palette 与基础表面 | `src/app/globals.css` |
+| Button / ButtonLink | `src/components/ui/button.tsx`、`button-link.tsx` |
+| Panel / EmptyState / WorkbenchHeader | `src/components/studio/workbench.tsx` |
+| Dialog | `src/components/ui/dialog.tsx` |
+| Form fields | `src/components/ui/field.tsx` |
+| Segmented / Switch / Slider | `src/components/ui/controls.tsx` |
+| 卡片追光 | `src/components/ui/spotlight.tsx` |
+| 磁吸按钮 | `src/components/ui/magnetic.ts` + `src/lib/magnetic.ts` |
+| 运行状态词 | `src/lib/runtime-status.ts` |
+
+新增组件前先确认是否已有对应的标准组件；如果必须新增，沿用上面的 token、间距、圆角和焦点规则。

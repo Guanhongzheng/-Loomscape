@@ -142,7 +142,7 @@ export function VaultPanel() {
         value={passphrase}
         onChange={(event) => setPassphrase(event.target.value)}
         placeholder="口令，至少 8 位"
-        className="h-9 w-full font-mono text-[12px] sm:w-[240px]"
+        className="h-9 w-full font-mono text-small sm:w-[240px]"
         spellCheck={false}
         autoComplete="off"
         aria-label="保险箱口令"
@@ -171,7 +171,7 @@ export function VaultPanel() {
       <div className="space-y-3">
         {status === 'off' ? (
           <>
-            <p className="text-[12px] leading-relaxed text-muted">
+            <p className="text-small leading-relaxed text-muted">
               端点密钥目前以明文存在本机 IndexedDB。设置一个口令后，密钥会用
               AES-GCM 加密再写入；口令只留在内存里，刷新后需要重新解锁。
             </p>
@@ -181,14 +181,14 @@ export function VaultPanel() {
 
         {status === 'locked' ? (
           <>
-            <p className="text-[12px] leading-relaxed text-muted">
+            <p className="text-small leading-relaxed text-muted">
               保险箱已锁定，已保存的密钥暂不可用。解锁后聊天、图像与语音的云端通道才会恢复。
             </p>
             {field}
             <button
               type="button"
               onClick={openReset}
-              className="text-[11.5px] text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
+              className="text-meta text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
             >
               忘记口令？重置保险箱
             </button>
@@ -197,7 +197,7 @@ export function VaultPanel() {
 
         {status === 'unlocked' ? (
           <>
-            <p className="flex items-center gap-1.5 text-[12px] text-[#3f6b4f]">
+            <p className="flex items-center gap-1.5 text-small text-[#3f6b4f]">
               <ShieldCheck size={12} />
               已解锁：保存的密钥在写入时会自动加密
             </p>
@@ -209,7 +209,7 @@ export function VaultPanel() {
               <button
                 type="button"
                 onClick={openReset}
-                className="text-[11.5px] text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
+                className="text-meta text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
               >
                 重置保险箱（清空密钥）
               </button>
@@ -226,16 +226,16 @@ export function VaultPanel() {
               aria-modal="true"
               aria-label="重置密钥保险箱"
             >
-          <div className="modal-card w-[min(94vw,430px)] rounded-2xl border border-white/70 bg-white/85 p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)] backdrop-blur-xl">
+          <div className="modal-card w-[min(94vw,430px)] rounded-card border border-white/70 bg-white/85 p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)] backdrop-blur-xl">
             {resetArmed ? (
               <>
                 <div className="flex items-center gap-2">
                   <span className="grid h-8 w-8 place-items-center rounded-full bg-[#B4453A]/12 text-[#B4453A]">
                     <AlertTriangle size={16} />
                   </span>
-                  <h2 className="font-serif text-[19px] text-ink">确认销毁</h2>
+                  <h2 className="font-serif text-title text-ink">确认销毁</h2>
                 </div>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-2 text-small leading-relaxed text-muted">
                   这会永久删除已保存的 API 密钥，并把四个通道（文本 / 图像 / 语音 / 嵌入）的配置清空。
                   <strong className="text-ink">无法恢复</strong>，需要重新填写。
                 </p>
@@ -244,7 +244,7 @@ export function VaultPanel() {
                     type="button"
                     autoFocus
                     onClick={() => setResetArmed(false)}
-                    className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-ink transition-colors hover:bg-white/70"
+                    className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-ink transition-colors hover:bg-white/70"
                   >
                     返回
                   </button>
@@ -252,7 +252,7 @@ export function VaultPanel() {
                     type="button"
                     onClick={() => void doReset()}
                     disabled={busy}
-                    className="h-9 rounded-full bg-[#B4453A] px-4 text-[12px] font-medium text-white shadow-[0_10px_22px_-14px_rgba(180,69,58,0.8)] transition-colors hover:bg-[#9E3A31] disabled:opacity-60"
+                    className="h-9 rounded-full bg-[#B4453A] px-4 text-small font-medium text-white shadow-[0_10px_22px_-14px_rgba(180,69,58,0.8)] transition-colors hover:bg-[#9E3A31] disabled:opacity-60"
                   >
                     {busy ? '销毁中…' : '我确认，销毁并清空'}
                   </button>
@@ -260,16 +260,16 @@ export function VaultPanel() {
               </>
             ) : (
               <>
-                <h2 className="font-serif text-[19px] text-ink">重置密钥保险箱</h2>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+                <h2 className="font-serif text-title text-ink">重置密钥保险箱</h2>
+                <p className="mt-2 text-small leading-relaxed text-muted">
                   口令不会以任何形式保存，所以忘记后无法解密。重置会做三件事：
                 </p>
-                <ol className="mt-2 space-y-1.5 text-[12px] text-muted">
+                <ol className="mt-2 space-y-1.5 text-small text-muted">
                   <li>1. 销毁已加密的密钥记录（先覆写再删除）</li>
                   <li>2. 清空四个通道已保存的 API</li>
                   <li>3. 清掉本页内存中的明文副本</li>
                 </ol>
-                <p className="mt-2 text-[11.5px] text-muted/75">
+                <p className="mt-2 text-meta text-muted/75">
                   说明：浏览器与磁盘可能保留旧数据块，覆写只能缩小窗口，不等于取证级擦除。
                 </p>
                 <div className="mt-5 flex justify-end gap-2">
@@ -277,14 +277,14 @@ export function VaultPanel() {
                     type="button"
                     autoFocus
                     onClick={closeReset}
-                    className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-ink transition-colors hover:bg-white/70"
+                    className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-ink transition-colors hover:bg-white/70"
                   >
                     取消
                   </button>
                   <button
                     type="button"
                     onClick={() => setResetArmed(true)}
-                    className="h-9 rounded-full border border-[#B4453A]/40 bg-[#B4453A]/8 px-4 text-[12px] font-medium text-[#B4453A] transition-colors hover:bg-[#B4453A]/14"
+                    className="h-9 rounded-full border border-[#B4453A]/40 bg-[#B4453A]/8 px-4 text-small font-medium text-[#B4453A] transition-colors hover:bg-[#B4453A]/14"
                   >
                     继续
                   </button>

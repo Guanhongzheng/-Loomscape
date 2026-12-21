@@ -109,7 +109,7 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
               data-cursor-label={row.label}
               onClick={() => setTab(row.id)}
               className={cn(
-                'flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-[13px] transition-all duration-300 ease-weave',
+                'flex shrink-0 items-center gap-2 rounded-control border px-3.5 py-2 text-body transition-all duration-300 ease-weave',
                 on
                   ? 'border-[rgb(var(--accent))]/20 bg-[rgb(var(--accent))] text-[rgb(var(--surface))] shadow-[var(--shadow-accent)]'
                   : 'border-transparent text-muted hover:border-white/55 hover:bg-white/25 hover:text-ink',

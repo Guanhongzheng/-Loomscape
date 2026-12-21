@@ -35,3 +35,23 @@ export function weightShards(files: Iterable<string>, dtype: ModelDtype): number
   }
   return count;
 }
+
+/**
+ * Count cached files for a repo that publishes explicit component names rather
+ * than the usual `model_<dtype>.onnx` family. The caller passes pathnames (or
+ * full URLs); only the basename is compared, so both download hosts count.
+ */
+export function listedWeightShards(
+  files: Iterable<string>,
+  dtype: ModelDtype,
+  listed: readonly string[] | undefined,
+): number {
+  if (!listed) return weightShards(files, dtype);
+  const wanted = new Set(listed);
+  let count = 0;
+  for (const path of files) {
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    if (wanted.has(name)) count += 1;
+  }
+  return count;
+}

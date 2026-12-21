@@ -47,7 +47,7 @@ export function ModelGroup({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2.5">
-        <span className="text-[11.5px] text-muted/85">{title}</span>
+        <span className="text-meta text-muted/85">{title}</span>
         <span className="h-px flex-1 bg-[rgb(var(--line))]/60" />
       </div>
       <div className="space-y-2.5">
@@ -110,18 +110,18 @@ function ModelRow({
       data-model={model.id}
       data-loaded={loadedNow ? 'true' : 'false'}
       className={cn(
-        'rounded-xl border border-white/50 bg-white/35 px-4 py-4 backdrop-blur-md',
+        'rounded-control border border-white/50 bg-white/35 px-4 py-4 backdrop-blur-md',
         loadedNow && 'ring-1 ring-[rgb(var(--accent))]/20',
       )}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-[14px] text-ink/95">{model.label}</h4>
+            <h4 className="text-section text-ink/95">{model.label}</h4>
             {blocked && !loadedNow ? (
-              <span className="text-[10.5px] text-muted/70">仅 WebGPU</span>
+              <span className="text-micro text-muted/70">仅 WebGPU</span>
             ) : loadedNow ? (
-              <span className="flex items-center gap-1 text-[10.5px] text-[#3f6b4f]">
+              <span className="flex items-center gap-1 text-micro text-[#3f6b4f]">
                 <Check size={11} />
                 已加载
                 {residentDtype && residentDtype !== dtype
@@ -129,17 +129,25 @@ function ModelRow({
                   : ''}
               </span>
             ) : ready ? (
-              <span className="text-[10.5px] text-muted/70">已下载</span>
+              <span className="text-micro text-muted/70">已下载</span>
             ) : otherReady && alternate ? (
-              <span className="text-[10.5px] text-muted/65">
+              <span className="text-micro text-muted/65">
                 仅有 {PRECISION_LABEL[alternate]} 权重
               </span>
             ) : leftovers ? (
-              <span className="text-[10.5px] text-muted/60">旧权重</span>
+              <span className="text-micro text-muted/60">旧权重</span>
+            ) : null}
+            {model.source ? (
+              <span className="text-micro text-muted/65">
+                仅 {model.source === 'huggingface' ? 'Hugging Face' : 'ModelScope'}
+              </span>
+            ) : null}
+            {model.conditionalClass ? (
+              <span className="text-micro text-muted/65">多模态 · 当前文本</span>
             ) : null}
           </div>
-          <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted/90">{model.note}</p>
-          <p className="mt-1.5 text-[11px] text-muted/70">
+          <p className="mt-1.5 text-meta leading-relaxed text-muted/90">{model.note}</p>
+          <p className="mt-1.5 text-meta text-muted/70">
             约{' '}
             {formatBytes(
               (blocked ? model.sizesMB.q4f16 : sizeFor(model, backend, precision)) * 1024 * 1024,
@@ -198,7 +206,7 @@ function ModelRow({
 
       {loading ? (
         <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-muted/75">
+          <div className="mb-1.5 flex items-center justify-between font-mono text-micro text-muted/75">
             <span className="truncate pr-3">{state?.file ?? '准备中'}</span>
             <span className="tabular-nums">{percent}%</span>
           </div>
@@ -208,7 +216,7 @@ function ModelRow({
               style={{ width: `${Math.max(percent, 2)}%` }}
             />
           </div>
-          <div className="mt-1 flex justify-between font-mono text-[10px] text-muted/60">
+          <div className="mt-1 flex justify-between font-mono text-micro text-muted/60">
             <span>
               {formatBytes(state?.loaded)} / {formatBytes(state?.total)}
             </span>
@@ -221,7 +229,7 @@ function ModelRow({
         <div className="mt-3 space-y-2">
           {interrupted ? (
             <div>
-              <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#8c3b32]/80">
+              <div className="mb-1 flex items-center justify-between font-mono text-micro text-[#8c3b32]/80">
                 <span className="truncate pr-3">{state?.file ?? '下载中断'}</span>
                 <span className="tabular-nums">{percent}%</span>
               </div>
@@ -231,22 +239,22 @@ function ModelRow({
                   style={{ width: `${Math.max(percent, 2)}%` }}
                 />
               </div>
-              <p className="mt-1 font-mono text-[10px] text-[#8c3b32]/65">
+              <p className="mt-1 font-mono text-micro text-[#8c3b32]/65">
                 停在 {formatBytes(loaded)} / {formatBytes(total)}
               </p>
             </div>
           ) : null}
           {downloaded ? (
-            <p className="text-[11px] leading-relaxed text-[#8c3b32]/80">
+            <p className="text-meta leading-relaxed text-[#8c3b32]/80">
               权重已下载完成；失败发生在建会话阶段，重试会直接解析本地权重。
             </p>
           ) : null}
-          <div className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-[#8c3b32]">
+          <div className="flex items-start gap-1.5 text-meta leading-relaxed text-[#8c3b32]">
             <TriangleAlert size={12} className="mt-0.5 shrink-0" />
             <span className="min-w-0 break-words">{state?.message ?? '加载失败'}</span>
           </div>
           {looksLikeMemoryPressure(state?.message ?? '') ? (
-            <p className="text-[11px] leading-relaxed text-[#8c3b32]/80">
+            <p className="text-meta leading-relaxed text-[#8c3b32]/80">
               更像内存或存储不足：先关掉占用大的标签页，再重试。
             </p>
           ) : null}
@@ -262,7 +270,7 @@ function ModelRow({
             ) : null}
           </div>
           {!downloaded && total > 0 ? (
-            <p className="text-[11px] leading-relaxed text-[#8c3b32]/70">
+            <p className="text-meta leading-relaxed text-[#8c3b32]/70">
               {interrupted
                 ? '重试会从当前文件重新下载；已完成的文件会复用缓存，不会整包重下。'
                 : '重试会重新开始；已完成的文件会复用缓存，不会整包重下。'}

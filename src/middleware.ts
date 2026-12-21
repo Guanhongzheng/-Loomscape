@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { PREFERENCE_COOKIE, readPreferences } from './lib/preferences';
 
 /**
  * A per-request CSP nonce. The policy used to be a constant string with
@@ -16,6 +17,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const isDev = process.env.NODE_ENV === 'development';
+  // Supabase Realtime uses a WebSocket, which `https:` in connect-src does not
+  // cover. Derive the exact project origin instead of opening every `wss:`.
+  const supabaseWs = process.env.NEXT_PUBLIC_SUPABASE_URL
+    ? process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/^https:/, 'wss:').replace(/\/$/, '')
+    : '';
 
   const csp = [
     "default-src 'self'",
@@ -32,7 +38,7 @@ export function middleware(request: NextRequest) {
     "media-src 'self' blob: data:",
     "font-src 'self' data:",
     // Model weights come from HuggingFace / ModelScope over https.
-    `connect-src 'self' https: blob: data:${isDev ? ' ws:' : ''}`,
+    `connect-src 'self' https:${supabaseWs ? ` ${supabaseWs}` : ''} blob: data:${isDev ? ' ws:' : ''}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "frame-src 'none'",
@@ -41,6 +47,22 @@ export function middleware(request: NextRequest) {
     "form-action 'self'",
     "object-src 'none'",
   ].join('; ');
+
+  const preferences = readPreferences(request.cookies.get(PREFERENCE_COOKIE)?.value);
+  if (
+    preferences.localOnly &&
+    /^\/api\/(chat|image|embed|transcribe|probe|cursor\/plan|cursor\/transform)(?:\/|$)/.test(
+      request.nextUrl.pathname,
+    )
+  ) {
+    const blocked = NextResponse.json(
+      { error: '已开启纯本机模式，外部 AI 请求被拦截。可在 设置 → 本机模式 → 纯本机模式 中关闭。' },
+      { status: 403 },
+    );
+    blocked.headers.set('content-security-policy', csp);
+    blocked.headers.set('cache-control', 'no-store');
+    return blocked;
+  }
 
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);

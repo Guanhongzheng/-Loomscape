@@ -10,12 +10,72 @@
  * the split navigation, endpoint persistence and the retrieval-only chat.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { createClient } from '@supabase/supabase-js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function loadLocalEnv() {
+  const file = path.join(root, '.env.local');
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match || process.env[match[1]] !== undefined) continue;
+    let value = match[2].trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    process.env[match[1]] = value;
+  }
+}
+
+loadLocalEnv();
+
+const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(
+  /\/$/,
+  '',
+);
+const supabaseSecret = process.env.SUPABASE_SECRET_KEY ?? '';
+const cloudAdmin =
+  supabaseUrl && supabaseSecret
+    ? createClient(supabaseUrl, supabaseSecret, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      })
+    : null;
+const cloudTestUsers = [];
+
+async function createCloudTestUser() {
+  if (!cloudAdmin) {
+    throw new Error('端到端账号测试需要 NEXT_PUBLIC_SUPABASE_URL 与 SUPABASE_SECRET_KEY（可写入 .env.local）');
+  }
+  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  const password = `E2e-${Math.random().toString(36).slice(2)}-9a!`;
+  const created = await cloudAdmin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { handle: 'E2E 光标用户' },
+  });
+  if (created.error || !created.data.user) {
+    throw new Error(`创建端到端云端账号失败：${created.error?.message ?? '未知错误'}`);
+  }
+  cloudTestUsers.push(created.data.user.id);
+  return { id: created.data.user.id, email, password };
+}
+
+async function cleanupCloudTestUsers() {
+  if (!cloudAdmin) return;
+  for (const id of cloudTestUsers.splice(0)) {
+    await cloudAdmin.auth.admin.deleteUser(id).catch(() => undefined);
+  }
+}
+
 const shots = path.join(root, '.artifacts', 'e2e');
 const PORT = process.env.E2E_PORT ?? '3311';
 const base = process.env.E2E_BASE ?? `http://localhost:${PORT}`;
@@ -125,6 +185,28 @@ async function acceptGuestGate(page, timeout = 12_000) {
   return true;
 }
 
+/**
+ * AI cursor tests cover the cloud-account path. Sign in a confirmed Supabase
+ * test user through the same auth dialog a person uses; the guest path uses
+ * that same dialog and no longer shows an account gate.
+ */
+async function enterWithAccount(page, email, password, timeout = 12_000) {
+  const gate = page.locator('[data-auth-gate]');
+  await gate.waitFor({ state: 'visible', timeout });
+  await gate.getByRole('button', { name: '登录 / 注册' }).click();
+  const dialog = page
+    .locator('[role="dialog"]')
+    .filter({ hasText: /回到织境|建立云端账号/ })
+    .last();
+  await dialog.waitFor({ state: 'visible', timeout: 8_000 });
+  await dialog.getByRole('tab', { name: '登录', exact: true }).click();
+  await dialog.locator('input[type="email"]').fill(email);
+  await dialog.locator('input[type="password"]').fill(password);
+  await dialog.locator('form').getByRole('button', { name: '登录', exact: true }).click();
+  await gate.waitFor({ state: 'hidden', timeout });
+  await page.waitForTimeout(900);
+}
+
 async function run() {
   // The curtain is rendered on the server, so the very first byte already
   // contains the skeleton rather than a half-styled document.
@@ -222,6 +304,18 @@ async function run() {
       .then((value) => Number(value ?? -1));
   check('介绍页初始分区', (await introIndex()) === 0, `index=${await introIndex()}`);
 
+  const tourCategories = await Promise.all(
+    ['创作', '对话', '社交', '光标'].map((label) =>
+      page.getByRole('button', { name: label, exact: true }).count(),
+    ),
+  );
+  check(
+    '首页后四屏为创作、对话、社交、光标',
+    tourCategories.every((count) => count === 1) &&
+      (await page.getByRole('button', { name: '底座', exact: true }).count()) === 0,
+    JSON.stringify(tourCategories),
+  );
+
   await page.getByRole('button', { name: '对话', exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '2',
@@ -285,7 +379,24 @@ async function run() {
   );
   check('吸附不改路由', snap.path === '/', snap.path);
 
-  // Desktop navigation is a real rail; the five-item dock is now the phone
+  // The AI cursor is available to the guest identity as well; the shared auth
+  // dialog is the only gate, not a cloud-only requirement.
+  await page.keyboard.press('Alt+Shift+K');
+  const guestCursorMenu = page.locator('.cursor-mode-menu');
+  await guestCursorMenu.waitFor({ state: 'visible', timeout: 8_000 });
+  const guestCursor = {
+    gate: await guestCursorMenu.locator('.cursor-mode-auth').count(),
+    composer: await guestCursorMenu.locator('.cursor-mode-menu__composer input').count(),
+  };
+  check(
+    '访客也能使用 AI 光标',
+    guestCursor.gate === 0 && guestCursor.composer === 1,
+    JSON.stringify(guestCursor),
+  );
+  await guestCursorMenu.getByRole('button', { name: '关闭 AI 菜单' }).click();
+  await guestCursorMenu.waitFor({ state: 'hidden', timeout: 5_000 });
+
+  // Desktop navigation is a real rail; the compact dock is the phone
   // pattern and is checked in the mobile pass below.
   const nav = await page.evaluate(() => {
     const rail = document.querySelector('[data-shell-nav]');
@@ -298,7 +409,7 @@ async function run() {
     };
   });
   check('桌面侧栏存在且在视口内', nav.aside === 1 && nav.railVisible, `aside=${nav.aside}`);
-  check('侧栏有五个入口', nav.links === 5, `links=${nav.links}`);
+  check('侧栏有六个入口', nav.links === 6, `links=${nav.links}`);
   check('顶部栏存在', nav.header);
   await page.screenshot({ path: path.join(shots, '02-workspace.png') });
 
@@ -370,7 +481,7 @@ async function run() {
   for (const [index, route] of overviewTargets) {
     await page.goto(base + '/#workspace', { waitUntil: 'networkidle' });
     // The overview tiles were removed as duplicates of the rail; drive the rail.
-    const rail = page.locator(`aside a[href="${route}"]`).first();
+    const rail = page.locator(`[data-shell-nav] nav a[href="${route}"]`).first();
     await rail.waitFor({ timeout: 10_000 });
     await rail.click();
     try {
@@ -416,7 +527,7 @@ async function run() {
 
   // Returning to the overview must stay inside /studio; it must not load the
   // homepage just to show its boot skeleton again.
-  await page.locator('aside a[href="/studio"]').first().click();
+  await page.locator('[data-shell-nav] nav a[href="/studio"]').first().click();
   await page.waitForURL((url) => url.pathname === '/studio', { timeout: 8_000 });
   // The title is published by an effect, so on a cold dev compile it can trail
   // the navigation by a few hundred ms. Wait for the property we assert rather
@@ -614,6 +725,11 @@ async function run() {
   check('回答带引用编号', chat.cites);
   check('来源列表可见', chat.sources);
   check('未配置模型时标注 retrieval only', chat.mode);
+  const recallDetails = await rag.locator('details').filter({ hasText: '检索链路' }).textContent();
+  check(
+    '检索链路显示最近一次命中',
+    Boolean(recallDetails?.includes('最近一次') && recallDetails.includes('候选')),
+  );
   await rag.screenshot({ path: path.join(shots, '03-chat.png'), fullPage: false });
 
   // The transcript used to live only in React state, so a reload lost it.
@@ -666,6 +782,7 @@ async function run() {
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     dock: Boolean(document.querySelector('footer nav')),
     dockLinks: document.querySelectorAll('footer nav a').length,
+    moreButton: Boolean(document.querySelector('footer nav button[aria-haspopup="dialog"]')),
     dockHeight: document.querySelector('footer nav')?.getBoundingClientRect().height ?? 0,
     top: Math.round(document.querySelector('div.snap-y')?.scrollTop ?? -1),
   }));
@@ -675,7 +792,11 @@ async function run() {
     mobileMetrics.dock && mobileMetrics.dockHeight > 20,
     `dock=${mobileMetrics.dock}`,
   );
-  check('移动端底部坞有五个入口', mobileMetrics.dockLinks === 5, `links=${mobileMetrics.dockLinks}`);
+  check(
+    '移动端底部坞有四个日常入口和更多',
+    mobileMetrics.dockLinks === 4 && mobileMetrics.moreButton,
+    `links=${mobileMetrics.dockLinks} more=${mobileMetrics.moreButton}`,
+  );
   check('移动端深链落在工作台', mobileMetrics.top > 100, `scrollTop=${mobileMetrics.top}`);
   await small.screenshot({ path: path.join(shots, '04-mobile.png') });
 
@@ -685,7 +806,7 @@ async function run() {
   const dockTargets = [
     ['创作', '/studio/create'],
     ['对话', '/studio/chat'],
-    ['社交', '/studio/social'],
+    ['时间线', '/studio/timeline'],
     ['总览', '/studio'],
   ];
   let dockClicks = 0;
@@ -696,6 +817,13 @@ async function run() {
     dockClicks += 1;
   }
   check('移动端底部坞点击跳转', dockClicks === 4, `ok=${dockClicks}`);
+
+  await mobileDock.getByRole('button', { name: '更多导航' }).click();
+  const moreDialog = small.getByRole('dialog', { name: '更多' });
+  await moreDialog.waitFor({ state: 'visible', timeout: 5_000 });
+  await moreDialog.getByRole('link', { name: '设置', exact: true }).click();
+  await small.waitForURL('**/studio/settings', { timeout: 8_000 });
+  check('移动端更多菜单可进入设置', small.url().includes('/studio/settings'), small.url());
 
   await small.goto(base + '/studio/chat', { waitUntil: 'networkidle' });
   await small.waitForTimeout(900);
@@ -791,7 +919,8 @@ async function run() {
     if (message.type() === 'error') errors.push(`cursor console: ${message.text()}`);
   });
   await cursorPage.goto(base + '/studio', { waitUntil: 'networkidle' });
-  await acceptGuestGate(cursorPage);
+  const cloudUser = await createCloudTestUser();
+  await enterWithAccount(cursorPage, cloudUser.email, cloudUser.password);
   await cursorPage.goto(base + '/', { waitUntil: 'domcontentloaded' });
   // A hard reload guarantees a fresh mount: the pointer preference is read once
   // in an effect, and an in-page navigation can leave it at its initial value.
@@ -970,6 +1099,7 @@ try {
   // sits in the event loop until the CI job's timeout (six hours by default).
   await closeBrowser();
   stopServer();
+  await cleanupCloudTestUsers();
 }
 
 const failed = results.filter((result) => !result.ok);

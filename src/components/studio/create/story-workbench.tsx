@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Download, ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/field';
@@ -8,11 +8,31 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, Panel } from '@/components/studio/workbench';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
-import { listProjects, saveProject, type Project } from '@/lib/projects';
+import { listRecentProjects, saveProject, type Project } from '@/lib/projects';
+import { getPref, setPref } from '@/lib/db';
 import { remember } from '@/lib/memory';
 import { useCursorHandoff } from '@/lib/cursor/handoff';
 
 type Panel = { id: string; text: string; image?: string; note?: string };
+
+function revivePanels(value: unknown): Panel[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .flatMap((item, index) => {
+      if (!item || typeof item !== 'object') return [];
+      const row = item as Partial<Panel>;
+      if (typeof row.text !== 'string' && typeof row.image !== 'string') return [];
+      return [
+        {
+          id: typeof row.id === 'string' ? row.id : `restored_${Date.now()}_${index}`,
+          text: typeof row.text === 'string' ? row.text : '',
+          image: typeof row.image === 'string' ? row.image : undefined,
+          note: typeof row.note === 'string' ? row.note : undefined,
+        },
+      ];
+    })
+    .slice(0, 12);
+}
 
 export default function StoryWorkbench() {
   const { user } = useAuth();
@@ -23,22 +43,62 @@ export default function StoryWorkbench() {
   ]);
   const [archive, setArchive] = useState<Project[]>([]);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const handoffAppliedRef = useRef(false);
+  const ownerId = user?.id ?? null;
 
   useEffect(() => {
     if (!user) return;
-    listProjects(user.id, 'image')
+    listRecentProjects(user.id, 'image', 80)
       .then((rows) => setArchive(rows))
       .catch(() => setArchive([]));
   }, [user]);
 
+  useEffect(() => {
+    if (!ownerId) {
+      setDraftReady(false);
+      return;
+    }
+    handoffAppliedRef.current = false;
+    let alive = true;
+    void getPref<{ title?: unknown; panels?: unknown }>(`story-draft:v1:${ownerId}`, {})
+      .then((saved) => {
+        if (!alive) return;
+        if (!handoffAppliedRef.current) {
+          if (typeof saved.title === 'string') setTitle(saved.title);
+          if (Array.isArray(saved.panels)) setPanels(revivePanels(saved.panels));
+        }
+        setDraftReady(true);
+      })
+      .catch(() => {
+        if (alive) setDraftReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId]);
+
   useCursorHandoff('story', (handoff) => {
+    handoffAppliedRef.current = true;
     const incoming = (handoff.panels ?? []).filter((text) => text.trim());
     const list = incoming.length ? incoming : [handoff.prompt];
     const stamp = Date.now();
     setPanels(list.slice(0, 8).map((text, index) => ({ id: `cursor_${stamp}_${index}`, text })));
-    setTitle(handoff.title?.trim() || 'AI 光标分镜');
-    toast('已带入 AI 光标分镜', 'success');
+    setTitle(handoff.title?.trim() || '新分镜');
+    toast('分镜草稿已填入', 'success');
   });
+
+  useEffect(() => {
+    if (!ownerId || !draftReady) return;
+    const timer = window.setTimeout(() => {
+      void setPref(`story-draft:v1:${ownerId}`, {
+        title,
+        panels,
+        savedAt: Date.now(),
+      }).catch(() => undefined);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [ownerId, draftReady, title, panels]);
 
   const patch = (id: string, next: Partial<Panel>) => {
     setPanels((rows) => rows.map((row) => (row.id === id ? { ...row, ...next } : row)));
@@ -121,13 +181,13 @@ export default function StoryWorkbench() {
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="h-12 border-0 bg-transparent px-0 font-serif text-[22px] shadow-none focus:shadow-none"
+              className="h-12 border-0 bg-transparent px-0 font-serif text-headline shadow-none focus:shadow-none"
               placeholder="给这个故事一个名字"
             />
-            <div className="mt-1 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.18em] text-muted/55">
+            <div className="mt-1 flex items-center gap-4 text-meta text-muted/65">
               <span>{panels.length} 格</span>
               <span>{chars} 字</span>
-              <span>本地草稿</span>
+              <span>草稿自动保存</span>
             </div>
           </Panel>
 
@@ -137,14 +197,14 @@ export default function StoryWorkbench() {
             panels.map((panel, index) => (
               <div
                 key={panel.id}
-                className="neu rounded-2xl p-4"
+                className="neu rounded-card p-4"
                 data-cursor-kind="story-node"
                 data-cursor-label={`故事分镜 ${index + 1}`}
               >
                 <div className="flex gap-4">
                   <div className="w-[38%] shrink-0">
                     {panel.image ? (
-                      <div className="group relative overflow-hidden rounded-lg">
+                      <div className="relative overflow-hidden rounded-lg">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={panel.image}
@@ -154,10 +214,10 @@ export default function StoryWorkbench() {
                         <button
                           type="button"
                           onClick={() => patch(panel.id, { image: undefined, note: undefined })}
-                          className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-md bg-[rgb(var(--paper))]/85 text-muted opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:text-[#a24a3f]"
+                          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-md bg-[rgb(var(--paper))]/85 text-muted backdrop-blur transition-colors hover:text-[#a24a3f]"
                           aria-label="移除画面"
                         >
-                          <Trash2 size={11} />
+                          <Trash2 size={12} />
                         </button>
                       </div>
                     ) : (
@@ -167,11 +227,11 @@ export default function StoryWorkbench() {
                         className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[rgb(var(--line))] text-muted/60 shadow-[var(--shadow-inset-sm)] transition-colors hover:border-[rgb(var(--muted))]/40 hover:text-ink"
                       >
                         <ImagePlus size={17} strokeWidth={1.5} />
-                        <span className="text-[11px]">挂一张画面</span>
+                        <span className="text-meta">挂一张画面</span>
                       </button>
                     )}
                     {panel.note ? (
-                      <p className="mt-2 line-clamp-2 font-mono text-[10px] leading-relaxed text-muted/60">
+                      <p className="mt-2 line-clamp-2 text-meta leading-relaxed text-muted/70">
                         {panel.note}
                       </p>
                     ) : null}
@@ -179,7 +239,7 @@ export default function StoryWorkbench() {
 
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="font-mono text-[10px] tracking-[0.2em] text-muted/60">
+                      <span className="font-mono text-micro tracking-[0.2em] text-muted/60">
                         {String(index + 1).padStart(2, '0')}
                       </span>
                       <div className="flex items-center gap-0.5">
@@ -217,7 +277,7 @@ export default function StoryWorkbench() {
                       value={panel.text}
                       onChange={(event) => patch(panel.id, { text: event.target.value })}
                       placeholder="这一格发生什么？写动作与可见的细节，不写解释。"
-                      className="text-[13px] leading-[1.9]"
+                      className="text-body leading-[1.9]"
                       data-cursor-id="create.prompt"
                       data-cursor-label="故事分镜"
                     />
@@ -230,7 +290,7 @@ export default function StoryWorkbench() {
           <button
             type="button"
             onClick={add}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[rgb(var(--line))] py-4 text-[12.5px] text-muted transition-colors hover:border-[rgb(var(--muted))]/40 hover:text-ink"
+            className="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-[rgb(var(--line))] py-4 text-small text-muted transition-colors hover:border-[rgb(var(--muted))]/40 hover:text-ink"
           >
             <Plus size={14} />
             加一格
@@ -240,7 +300,7 @@ export default function StoryWorkbench() {
         <div className="flex flex-col gap-5">
           <Panel className="flex-1" title="结构" hint="从归档里取画面">
             {archive.length === 0 ? (
-              <p className="text-[12px] leading-relaxed text-muted/75">
+              <p className="text-small leading-relaxed text-muted/75">
                 还没有归档画面。去图像创作台生成几张，回来就能挂进分镜。
               </p>
             ) : (
@@ -268,24 +328,24 @@ export default function StoryWorkbench() {
                 })}
               </div>
             )}
-            <p className="mt-3 text-[11px] leading-relaxed text-muted/60">
+            <p className="mt-3 text-meta leading-relaxed text-muted/60">
               点击缩略图会挂到当前选中的格子。
             </p>
           </Panel>
 
           <Panel title="导出">
-            <ul className="space-y-2 text-[12px] text-muted/80">
+            <ul className="space-y-2 text-small text-muted/80">
               <li className="flex justify-between">
                 <span>格式</span>
-                <span className="font-mono text-[11px] text-ink/70">Markdown</span>
+                <span className="font-mono text-meta text-ink/70">Markdown</span>
               </li>
               <li className="flex justify-between">
                 <span>画面</span>
-                <span className="font-mono text-[11px] text-ink/70">引用说明</span>
+                <span className="font-mono text-meta text-ink/70">引用说明</span>
               </li>
               <li className="flex justify-between">
                 <span>存储</span>
-                <span className="font-mono text-[11px] text-ink/70">本地作品库</span>
+                <span className="font-mono text-meta text-ink/70">本地作品库</span>
               </li>
             </ul>
             <Button variant="soft" size="sm" className="mt-4 w-full" onClick={exportMarkdown}>
@@ -303,7 +363,7 @@ export default function StoryWorkbench() {
         description="来自图像创作台的归档，已压缩到 640px。"
       >
         {archive.length === 0 ? (
-          <p className="text-[12.5px] text-muted">归档为空。</p>
+          <p className="text-small text-muted">归档为空。</p>
         ) : (
           <div className="grid max-h-[52vh] grid-cols-3 gap-2 overflow-y-auto">
             {archive.map((item) => {

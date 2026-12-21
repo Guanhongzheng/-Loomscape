@@ -1,17 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  poolingFor,
   recoverInterruptedLoad,
   runtimeInfo,
   threadCount,
 } from '@/lib/local-runtime';
 import {
+  chatMessages,
   chatPrompt,
   createReasoningFilter,
   createStopFilter,
   promptFor,
 } from '@/lib/local-prompts';
-import { isWeightRequest, weightFile } from '@/lib/weights';
-import { LOCAL_EMBEDDINGS, LOCAL_TEXT, dtypeFor, sizeFor, useModelRuntime } from '@/lib/engines';
+import { isWeightRequest, listedWeightShards, weightFile } from '@/lib/weights';
+import {
+  LOCAL_EMBEDDINGS,
+  LOCAL_TEXT,
+  dtypeFor,
+  findModel,
+  sizeFor,
+  useModelRuntime,
+} from '@/lib/engines';
 
 describe('threadCount', () => {
   it('leaves one core to the UI and caps at four', () => {
@@ -110,6 +119,14 @@ describe('dtype selection', () => {
   });
 });
 
+describe('embedding pooling', () => {
+  it('honours the pooling a model asks for', () => {
+    expect(poolingFor(findModel('bge-base-zh')!)).toBe('cls');
+    expect(poolingFor(LOCAL_EMBEDDINGS[0])).toBe('cls');
+    expect(poolingFor(findModel('qwen3-embedding-0.6b')!)).toBe('last_token');
+  });
+});
+
 describe('isWeightRequest', () => {
   const repo = 'onnx-community/Qwen2.5-0.5B-Instruct';
   const at = (file: string) => `https://modelscope.cn/models/${repo}/resolve/master/onnx/${file}`;
@@ -169,6 +186,51 @@ describe('chatPrompt', () => {
       { role: 'user', content: '三' },
     ]);
     expect(prompt.match(/<\|im_start\|>system/g)).toHaveLength(1);
+  });
+});
+
+describe('chatMessages', () => {
+  it('feeds the processor content arrays and preserves system and assistant turns', () => {
+    expect(
+      chatMessages('你是编辑', [
+        { role: 'user', content: '写一句开场' },
+        { role: 'assistant', content: '灯先亮了。' },
+        { role: 'user', content: '再短一点' },
+      ]),
+    ).toEqual([
+      { role: 'system', content: '你是编辑' },
+      { role: 'user', content: [{ type: 'text', text: '写一句开场' }] },
+      { role: 'assistant', content: [{ type: 'text', text: '灯先亮了。' }] },
+      { role: 'user', content: [{ type: 'text', text: '再短一点' }] },
+    ]);
+  });
+
+  it('omits an empty system message', () => {
+    expect(chatMessages('   ', [{ role: 'user', content: '你好' }])).toEqual([
+      { role: 'user', content: [{ type: 'text', text: '你好' }] },
+    ]);
+  });
+});
+
+describe('listed weights', () => {
+  it('counts only the named component files', () => {
+    const listed = [
+      'decoder_model_merged_q4f16.onnx',
+      'decoder_model_merged_q4f16.onnx_data',
+      'vision_encoder_q4f16.onnx',
+    ];
+    expect(
+      listedWeightShards(
+        [
+          '/models/x/onnx/decoder_model_merged_q4f16.onnx',
+          '/models/x/onnx/decoder_model_merged_q4f16.onnx_data',
+          '/models/x/onnx/model_q4f16.onnx',
+          '/models/x/onnx/extra.onnx',
+        ],
+        'q4f16',
+        listed,
+      ),
+    ).toBe(2);
   });
 });
 

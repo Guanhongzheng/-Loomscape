@@ -116,7 +116,7 @@ export function CursorActionPreview({
           <p>{preview.error || '处理失败'}</p>
           <div className="cursor-mode-preview__bar">
             <button type="button" onClick={onSettings}>
-              模型设置
+              高级设置
             </button>
             <button type="button" onClick={onClose}>
               返回

@@ -1,5 +1,5 @@
 import type { ChatSummary } from './chats';
-import type { Project, ProjectKind } from './projects';
+import type { ProjectKind, ProjectSummary } from './projects';
 import type { CacheStats } from './local-runtime';
 import type { StorageUsage } from './storage';
 
@@ -8,8 +8,8 @@ export const PROJECT_KINDS: ProjectKind[] = ['text', 'image', 'video', 'voice', 
 export type OverviewSummary = {
   projectCount: number;
   /** Most recently updated project, or null for a fresh identity. */
-  latest: Project | null;
-  recentProjects: Project[];
+  latest: ProjectSummary | null;
+  recentProjects: ProjectSummary[];
   kindCounts: Record<ProjectKind, number>;
   chatCount: number;
   recentChats: ChatSummary[];
@@ -35,7 +35,7 @@ const emptyCounts = (): Record<ProjectKind, number> => ({
  * tested without IndexedDB, Cache Storage or a browser.
  */
 export function summariseOverview(input: {
-  projects?: Project[] | null;
+  projects?: ProjectSummary[] | null;
   chats?: ChatSummary[] | null;
   cache?: Record<string, CacheStats> | null;
   usage?: StorageUsage | null;

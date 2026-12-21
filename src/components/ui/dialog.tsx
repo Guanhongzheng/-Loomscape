@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -15,6 +15,7 @@ export function Dialog({
   description,
   children,
   width = 'max-w-md',
+  stack = 'base',
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,10 +23,13 @@ export function Dialog({
   description?: string;
   children: React.ReactNode;
   width?: string;
+  /** The AI cursor sits above ordinary surfaces; its login dialog needs to win. */
+  stack?: 'base' | 'top';
 }) {
   const [mounted, setMounted] = useState(false);
   const [present, setPresent] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   // Callers pass an inline arrow, so this identity changes on every keystroke.
   // Keeping it in a ref lets the setup effect depend on `open` alone: it used
@@ -58,8 +62,37 @@ export function Dialog({
 
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeRef.current();
+      if (event.key === 'Escape') {
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((node) => node.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || active === panel || !panel.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
@@ -75,6 +108,7 @@ export function Dialog({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
       window.clearTimeout(timer);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -83,7 +117,8 @@ export function Dialog({
   return createPortal(
     <div
       className={cn(
-        'fixed inset-0 z-[90] flex items-center justify-center p-5',
+        'fixed inset-0 flex items-center justify-center p-5',
+        stack === 'top' ? 'z-[600]' : 'z-[90]',
         !open && 'pointer-events-none',
       )}
       aria-hidden={!open}
@@ -92,7 +127,7 @@ export function Dialog({
         className="absolute inset-0 bg-[rgba(27,24,20,0.24)] backdrop-blur-[6px]"
         initial={{ opacity: 0 }}
         animate={{ opacity: open ? 1 : 0 }}
-        transition={{ duration: open ? 0.25 : EXIT_MS / 1000 }}
+        transition={{ duration: reduceMotion ? 0 : open ? 0.25 : EXIT_MS / 1000 }}
         onClick={onClose}
       />
       <motion.div
@@ -102,13 +137,17 @@ export function Dialog({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'relative w-full rounded-[26px] border border-white/60 bg-white/70 p-7 outline-none backdrop-blur-2xl',
+          'relative w-full rounded-modal border border-white/60 bg-white/70 p-6 outline-none backdrop-blur-2xl md:p-7',
           'shadow-[0_40px_90px_-24px_rgba(44,36,26,0.42),inset_0_1px_0_rgba(255,255,255,0.9)]',
           width,
         )}
         initial={{ opacity: 0, y: 18, scale: 0.97 }}
         animate={open ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 10, scale: 0.985 }}
-        transition={{ duration: open ? 0.32 : EXIT_MS / 1000, ease: [0.22, 1, 0.36, 1] }}
+        transition={
+          reduceMotion
+            ? { duration: 0 }
+            : { duration: open ? 0.32 : EXIT_MS / 1000, ease: [0.22, 1, 0.36, 1] }
+        }
       >
         <button
           type="button"
@@ -118,9 +157,9 @@ export function Dialog({
         >
           <X size={15} strokeWidth={1.7} />
         </button>
-        <h2 className="pr-10 font-serif text-[22px] tracking-tight text-ink">{title}</h2>
+        <h2 className="pr-10 font-serif text-title text-ink">{title}</h2>
         {description ? (
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{description}</p>
+          <p className="mt-1.5 text-small text-muted">{description}</p>
         ) : null}
         <div className="mt-6">{children}</div>
       </motion.div>

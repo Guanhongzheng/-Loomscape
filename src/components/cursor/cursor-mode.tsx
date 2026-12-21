@@ -65,20 +65,19 @@ import {
   saveTextResult,
 } from '@/lib/cursor/materials';
 import { projectToTarget } from '@/lib/cursor/project-target';
-import { listProjects } from '@/lib/projects';
+import { listRecentProjects } from '@/lib/projects';
 import { findModel, useEngines, useModelRuntime } from '@/lib/engines';
 import { CursorActionPreview, previewCopyText, type CursorPreview } from './action-preview';
+import { CursorAuthGate } from './auth-gate';
 import { CursorContextDesk } from './context-desk';
+import { CursorModelControl } from './model-control';
+import { AuthDialog } from '@/components/intro/auth-dialog';
 
 const MODE_KEY = 'loom:cursor-mode';
 
 const CURSOR_PATH =
   'M 5.45 4.20 L 17.08 8.77 Q 19.69 9.79 16.99 10.52 L 13.04 11.57 Q 11.88 11.88 11.57 13.04 L 10.52 16.99 Q 9.79 19.69 8.77 17.08 L 4.20 5.45 Q 3.40 3.40 5.45 4.20 Z';
 const DEFAULT_STATUS = '晃一晃鼠标，或者直接说一句。';
-
-function shortModelLabel(label: string): string {
-  return label.replace(/\s+\d+(?:\.\d+)?[BM]$/i, '').trim() || label;
-}
 
 type Shape = 'arrow' | 'text' | 'hand';
 type Activity = 'idle' | 'planning' | 'executing' | 'success' | 'error';
@@ -212,6 +211,9 @@ function sleep(ms: number) {
 export function CursorMode() {
   const router = useRouter();
   const pathname = usePathname();
+  const authUser = useAuth((state) => state.user);
+  const authReady = useAuth((state) => state.ready);
+  const hasIdentity = Boolean(authUser);
   const [enabled, setEnabled] = useState(false);
   const [finePointer, setFinePointer] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -238,6 +240,7 @@ export function CursorMode() {
   const [preview, setPreview] = useState<CursorPreview | null>(null);
   const [undoState, setUndoState] = useState<CursorTextUndo | null>(null);
   const [listening, setListening] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [command, setCommand] = useState('');
   const [pressing, setPressing] = useState(false);
   const [pulseKey, setPulseKey] = useState(0);
@@ -254,14 +257,12 @@ export function CursorMode() {
   useEffect(() => () => window.clearTimeout(pressTimer.current), []);
 
   const enginePrefs = useEngines((state) => state.prefs);
+  const textEndpointModel = useEndpoints((state) => state.endpoints.text.model);
   const textResidentId = useModelRuntime(
     (state) => state.residents.find((row) => row.task === 'text')?.modelId ?? '',
   );
   const preferredState = useModelRuntime((state) => state.models[enginePrefs.textModelId]?.state);
   const gemmaState = useModelRuntime((state) => state.models[GEMMA_CURSOR_MODEL_ID]?.state);
-  const gemmaProgress = useModelRuntime(
-    (state) => state.models[GEMMA_CURSOR_MODEL_ID]?.progress ?? 0,
-  );
   const preferredModel = findModel(enginePrefs.textModelId);
   const readyModel =
     enginePrefs.textMode !== 'local'
@@ -274,19 +275,12 @@ export function CursorMode() {
             ? findModel(GEMMA_CURSOR_MODEL_ID)
             : null;
   const modelLabel = readyModel
-    ? shortModelLabel(readyModel.label)
+    ? readyModel.label
     : apiReady
-      ? 'API 模型'
+      ? textEndpointModel || '云端模型'
       : '本地理解';
   const canLoadCursorModel = !readyModel && !apiReady;
   const cursorModelBusy = cursorModelLoading || gemmaState === 'downloading';
-  const modelStatus = readyModel
-    ? `${modelLabel} · 已加载`
-    : apiReady
-      ? 'API · 已配置'
-      : cursorModelBusy
-        ? `加载中 ${Math.round(gemmaProgress * 100)}%`
-        : '要加载模型';
   const actionTargets =
     pinnedTargets.length > 0 ? pinnedTargets : currentTarget ? [currentTarget] : [];
   const actionCapabilities = targetCapabilities(actionTargets);
@@ -315,6 +309,8 @@ export function CursorMode() {
   const selectionDragRef = useRef<Anchor | null>(null);
   const lastSelectionPointRef = useRef<Anchor>({ x: 0, y: 0 });
   const previewOpenRef = useRef(false);
+  const loginOpenRef = useRef(false);
+  const hasIdentityRef = useRef(false);
   const pointRef = useRef<Anchor>({ x: 0, y: 0 });
   const enabledRef = useRef(false);
   const cursorModelLoadingRef = useRef(false);
@@ -347,6 +343,41 @@ export function CursorMode() {
   useEffect(() => {
     if (!useEngines.getState().loaded) void useEngines.getState().load();
   }, []);
+
+  useEffect(() => {
+    if (!useAuth.getState().ready) void useAuth.getState().hydrate();
+  }, []);
+
+  useEffect(() => {
+    loginOpenRef.current = loginOpen;
+    hasIdentityRef.current = hasIdentity;
+  }, [loginOpen, hasIdentity]);
+
+  useEffect(() => {
+    if (hasIdentity) return;
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    try {
+      speechRef.current?.stop();
+    } catch {
+      // already ended
+    }
+    speechRef.current = null;
+    selectionModeRef.current = false;
+    selectionDragRef.current = null;
+    selectionPreviousTargetRef.current = null;
+    setListening(false);
+    setLoginOpen(false);
+    setPreview(null);
+    setCurrentTarget(null);
+    setPinnedTargets([]);
+    setRecentTasks([]);
+    setRecentProjects([]);
+    setMemoryCount(0);
+    setUndoState(null);
+    setSelectionMode(false);
+    if (selectionRectRef.current) selectionRectRef.current.style.display = 'none';
+  }, [hasIdentity]);
 
   useEffect(() => {
     const fine = window.matchMedia('(pointer: fine)').matches;
@@ -388,6 +419,7 @@ export function CursorMode() {
     speechRef.current = null;
     setListening(false);
     setPreview(null);
+    setLoginOpen(false);
     setDraggingMenu(false);
     setMenuOpen(false);
     setPositioned(false);
@@ -437,7 +469,7 @@ export function CursorMode() {
       // keyboard path can pass the focused control explicitly.
       if (targetOverride) setCurrentTarget(targetOverride);
       else if (captureTarget) setCurrentTarget(readTargetAtPoint(x, y));
-      setRecentTasks(readCursorMemory().slice(0, 3));
+      setRecentTasks(hasIdentityRef.current ? readCursorMemory().slice(0, 3) : []);
       previewAbortRef.current?.abort();
       previewAbortRef.current = null;
       setPreview(null);
@@ -503,6 +535,14 @@ export function CursorMode() {
   }, [currentTarget]);
 
   const beginSelectionMode = useCallback(() => {
+    if (!hasIdentityRef.current) {
+      const point = pointRef.current;
+      openMenuAt(
+        point.x || window.innerWidth * 0.55,
+        point.y || window.innerHeight * 0.52,
+      );
+      return;
+    }
     previewAbortRef.current?.abort();
     previewAbortRef.current = null;
     selectionBaselineRef.current = pinnedTargets.length;
@@ -513,7 +553,7 @@ export function CursorMode() {
     setSelectionMode(true);
     closeMenu();
     showToast('点击元素或拖框选择对象，按 Esc 取消');
-  }, [closeMenu, currentTarget, pinnedTargets.length, showToast]);
+  }, [closeMenu, currentTarget, openMenuAt, pinnedTargets.length, showToast]);
 
   const finishSelectionMode = useCallback(
     (restore: boolean) => {
@@ -572,8 +612,8 @@ export function CursorMode() {
 
   const refreshRecentProjects = () => {
     const owner = materialOwner();
-    void listProjects(owner)
-      .then((rows) => setRecentProjects(rows.slice(0, 2).map(projectToTarget)))
+    void listRecentProjects(owner, undefined, 2)
+      .then((rows) => setRecentProjects(rows.map(projectToTarget)))
       .catch(() => undefined);
   };
 
@@ -625,7 +665,7 @@ export function CursorMode() {
       if (!useEngines.getState().loaded) await useEngines.getState().load();
       const model = findModel(useEngines.getState().prefs.textModelId);
       if (!model || model.task !== 'text') {
-        throw new Error('还没有可用的本地文本模型：点击顶部的「要加载模型」，或在设置里选择模型。');
+        throw new Error('还没有可用的本地文本模型：在 AI 光标里选择模型加载，或到设置里选择模型。');
       }
       const spec = buildContextActionRequest(action, context.slice(0, 2200), instruction);
       const text = await streamLocal({
@@ -642,18 +682,18 @@ export function CursorMode() {
       });
       const clean = text.trim();
       if (!clean) throw new Error('本地模型没有返回内容。');
-      return { text: clean, engine: `本地 · ${shortModelLabel(model.label)}` };
+      return { text: clean, engine: `本地 · ${model.label}` };
     }
 
     const store = useEndpoints.getState();
     if (!store.loaded) await store.load();
     const ready = useEndpoints.getState();
     if (!channelReady(ready, 'text')) {
-      throw new Error('还没有可用的文本模型：点击顶部的「要加载模型」，或在设置里连接文本端点。');
+      throw new Error('还没有可用的文本模型：在 AI 光标里选择模型加载，或在设置里连接文本端点。');
     }
     const endpoint = ready.endpoints.text;
     if (!endpoint?.baseUrl || !endpoint.model) {
-      throw new Error('还没有可用的文本模型：点击顶部的「要加载模型」，或在设置里连接文本端点。');
+      throw new Error('还没有可用的文本模型：在 AI 光标里选择模型加载，或在设置里连接文本端点。');
     }
     const response = await fetch('/api/cursor/transform', {
       method: 'POST',
@@ -761,6 +801,10 @@ export function CursorMode() {
   };
 
   const runContextAction = async (action: CursorContextActionId, instruction = '') => {
+    if (!hasIdentityRef.current) {
+      showStatus('请先登录或选择访客身份后再使用 AI 光标。', 'error');
+      return;
+    }
     if (!actionTargets.length) {
       showStatus('还没有指向可处理的内容。', 'error');
       return;
@@ -1460,6 +1504,11 @@ export function CursorMode() {
       showStatus('先输入一句指令。', 'error');
       return;
     }
+    if (!hasIdentityRef.current) {
+      showToast('请先登录或选择访客身份后再使用 AI 光标。');
+      setCommand('');
+      return;
+    }
     if (/^(?:退出|关闭|退出光标模式|恢复鼠标)$/.test(text)) {
       disableMode();
       showToast('已恢复原生鼠标');
@@ -1552,11 +1601,15 @@ export function CursorMode() {
 
   useEffect(() => {
     if (!menuOpen) return;
+    if (!hasIdentity) {
+      setRecentProjects([]);
+      return;
+    }
     let active = true;
     const owner = useAuth.getState().user?.id ?? 'local';
-    void listProjects(owner)
+    void listRecentProjects(owner, undefined, 2)
       .then((rows) => {
-        if (active) setRecentProjects(rows.slice(0, 2).map(projectToTarget));
+        if (active) setRecentProjects(rows.map(projectToTarget));
       })
       .catch(() => {
         if (active) setRecentProjects([]);
@@ -1564,12 +1617,17 @@ export function CursorMode() {
     return () => {
       active = false;
     };
-  }, [menuOpen]);
+  }, [authUser?.id, menuOpen, hasIdentity]);
 
   useEffect(() => {
     if (!menuOpen) return;
-    setMemoryCount(cursorMemoryCount());
-    setRecentTasks(readCursorMemory().slice(0, 3));
+    if (hasIdentity) {
+      setMemoryCount(cursorMemoryCount());
+      setRecentTasks(readCursorMemory().slice(0, 3));
+    } else {
+      setMemoryCount(0);
+      setRecentTasks([]);
+    }
     let active = true;
     void (async () => {
       const store = useEndpoints.getState();
@@ -1580,7 +1638,7 @@ export function CursorMode() {
     return () => {
       active = false;
     };
-  }, [menuOpen]);
+  }, [menuOpen, hasIdentity]);
 
   // Native pointer hiding and the initial custom cursor position.
   useEffect(() => {
@@ -1693,6 +1751,7 @@ export function CursorMode() {
   useEffect(() => {
     const onDown = (event: PointerEvent) => {
       lastPointerAtRef.current = performance.now();
+      if (loginOpenRef.current) return;
       const target = event.target;
       if (enabled && finePointer) {
         const cursor = cursorRef.current;
@@ -1806,10 +1865,17 @@ export function CursorMode() {
   // Keyboard fallback: shake is never the only way in or out.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (loginOpenRef.current) return;
       if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'c') {
         event.preventDefault();
         if (selectionModeRef.current) finishSelectionMode(false);
-        else {
+        else if (!hasIdentityRef.current) {
+          const point = pointRef.current;
+          openMenuAt(
+            point.x || window.innerWidth * 0.55,
+            point.y || window.innerHeight * 0.52,
+          );
+        } else {
           if (!enabledRef.current) enableMode();
           beginSelectionMode();
         }
@@ -1885,21 +1951,40 @@ export function CursorMode() {
     preview,
   ]);
 
-  // Keep the menu inside the viewport.
-  useLayoutEffect(() => {
+  // Keep the menu inside the viewport. A resize observer covers expanding
+  // sections such as the model picker; the layout effect handles the initial
+  // open before the observer has fired.
+  const positionMenu = useCallback(() => {
     if (!menuOpen || !menuRef.current) return;
     const rect = menuRef.current.getBoundingClientRect();
     const left = clamp(anchor.x + 16, 12, window.innerWidth - rect.width - 12);
     const top = clamp(anchor.y + 16, 12, window.innerHeight - rect.height - 12);
     setMenuPos({ left, top });
     setPositioned(true);
-  }, [anchor, menuOpen, status, preview, currentTarget, pinnedTargets.length]);
+  }, [anchor, menuOpen]);
+
+  useLayoutEffect(positionMenu, [
+    positionMenu,
+    authReady,
+    hasIdentity,
+    status,
+    preview,
+    currentTarget,
+    pinnedTargets.length,
+  ]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen || !menuRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => positionMenu());
+    observer.observe(menuRef.current);
+    return () => observer.disconnect();
+  }, [menuOpen, positionMenu]);
+
+  useEffect(() => {
+    if (!menuOpen || !hasIdentity || preview) return;
     const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
     return () => window.clearTimeout(timer);
-  }, [menuOpen]);
+  }, [menuOpen, preview, hasIdentity]);
 
   useEffect(() => {
     const wasOpen = previewOpenRef.current;
@@ -1915,9 +2000,6 @@ export function CursorMode() {
       return;
     }
     previewOpenRef.current = false;
-    if (wasOpen && menuOpenRef.current) {
-      window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
-    }
   }, [preview]);
 
   useEffect(() => {
@@ -2032,7 +2114,7 @@ export function CursorMode() {
 
       {hint ? (
         <div className="cursor-mode-hint" role="status">
-          晃一晃鼠标打开 AI 菜单 · <kbd>Esc</kbd> 恢复原生鼠标
+          晃一晃鼠标打开 AI 菜单 · <kbd>Esc</kbd> 退出
         </div>
       ) : null}
 
@@ -2061,41 +2143,18 @@ export function CursorMode() {
           >
             <span className="cursor-mode-menu__brand">
               <span className="cursor-mode-menu__dot" />
-              AI CURSOR
+              AI 光标
             </span>
             <span className="cursor-mode-menu__grip" aria-hidden="true">
               <i />
               <i />
               <i />
             </span>
-            {canLoadCursorModel ? (
-              <button
-                type="button"
-                className="cursor-mode-menu__model"
-                data-ready="false"
-                disabled={cursorModelBusy}
-                title={
-                  cursorModelBusy
-                    ? '正在加载光标模型'
-                    : '加载 Gemma 3 270M 光标模型（需要 WebGPU）'
-                }
-                onClick={() => void loadCursorModel()}
-              >
-                {modelStatus}
-              </button>
-            ) : (
-              <span
-                className="cursor-mode-menu__model"
-                data-ready={modelLabel !== '本地理解'}
-                title={readyModel ? `当前光标模型：${readyModel.label}（已加载）` : modelStatus}
-              >
-                {modelStatus}
+            {hasIdentity ? (
+              <span className="cursor-mode-menu__memory" title="AI 光标最近完成的任务">
+                记忆 {memoryCount}
               </span>
-            )}
-            <span className="cursor-mode-menu__memory" title="AI 光标最近完成的任务">
-              记忆 {memoryCount}
-            </span>
-            <span className="cursor-mode-menu__eyebrow">上下文</span>
+            ) : null}
             <button
               type="button"
               className="cursor-mode-menu__close"
@@ -2105,7 +2164,9 @@ export function CursorMode() {
               ×
             </button>
           </div>
-          {preview ? (
+          {!hasIdentity || !authReady ? (
+            <CursorAuthGate ready={authReady} onLogin={() => setLoginOpen(true)} />
+          ) : preview ? (
             <CursorActionPreview
               preview={preview}
               canUndo={Boolean(undoState)}
@@ -2116,10 +2177,15 @@ export function CursorMode() {
               onUndo={undoLastEdit}
               onSendText={sendPreviewToText}
               onConfirmHandoff={confirmPreviewHandoff}
-              onSettings={() => goTo('/studio/settings', '打开模型设置')}
+              onSettings={() => goTo('/studio/settings', '打开高级设置')}
             />
           ) : (
             <>
+              <CursorModelControl
+                apiReady={apiReady}
+                apiModel={textEndpointModel}
+                onNotice={showToast}
+              />
               <CursorContextDesk
                 current={currentTarget}
                 pinned={pinnedTargets}
@@ -2227,8 +2293,8 @@ export function CursorMode() {
                 <b>{pathname === '/studio/chat' ? '已在聊天页' : '全屏模式 →'}</b>
               </button>
               <div className="cursor-mode-menu__foot">
-                <button type="button" onClick={() => goTo('/studio/settings', '打开模型设置')}>
-                  模型设置
+                <button type="button" onClick={() => goTo('/studio/settings', '打开高级设置')}>
+                  高级设置
                 </button>
                 <span>
                   摇一摇 / <kbd>Alt Shift K</kbd> · <kbd>Alt Shift C</kbd> 多选
@@ -2267,6 +2333,15 @@ export function CursorMode() {
           </div>
         </>
       ) : null}
+
+      {/* The same dialog as the homepage login, including the guest option;
+          stack="top" keeps it above the cursor and its menu. */}
+      <AuthDialog
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        allowGuest
+        stack="top"
+      />
     </>
   );
 }

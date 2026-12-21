@@ -1,7 +1,6 @@
 /**
- * Minimal IndexedDB layer. Everything the studio remembers about a person,
- * including provider credentials, stays in the browser; there is no server
- * side account database in this build.
+ * Minimal IndexedDB layer. Workspace data, keys and local guest identities
+ * stay in this browser. Cloud accounts and social data live in Supabase.
  */
 
 export const STORES = {
@@ -9,10 +8,13 @@ export const STORES = {
   providers: 'providers',
   memories: 'memories',
   projects: 'projects',
-  conversations: 'conversations',
-  messages: 'messages',
+  projectSummaries: 'projectSummaries',
+  projectVersions: 'projectVersions',
   chats: 'chats',
-  contacts: 'contacts',
+  chatSummaries: 'chatSummaries',
+  assets: 'assets',
+  assetBlobs: 'assetBlobs',
+  outbox: 'outbox',
   prefs: 'prefs',
 } as const;
 
@@ -28,10 +30,13 @@ export const KEY_PATHS: Record<StoreName, string> = {
   providers: 'channel',
   memories: 'id',
   projects: 'id',
-  conversations: 'id',
-  messages: 'id',
+  projectSummaries: 'id',
+  projectVersions: 'id',
   chats: 'id',
-  contacts: 'uid',
+  chatSummaries: 'id',
+  assets: 'id',
+  assetBlobs: 'id',
+  outbox: 'id',
   prefs: 'key',
 };
 
@@ -39,11 +44,24 @@ const DB_NAME = 'loomscape';
 /**
  * v2: providers moved from an `id` key to `channel`.
  * v3: `chats` keeps chat transcripts, so a reload no longer loses them.
+ * v4: local social stores moved to Supabase and are removed.
+ * v5: asset blobs, lightweight list summaries, project versions and the
+ * offline social outbox. Summaries and versions are separate stores so list
+ * screens never deserialize a project's media or a chat's full transcript.
  */
-const DB_VERSION = 3;
+const DB_VERSION = 5;
 
 let connection: Promise<IDBDatabase> | null = null;
 let handle: IDBDatabase | null = null;
+/**
+ * Monotonic local-write counter. Derived indexes use it to notice that the
+ * underlying rows changed without subscribing to every store.
+ */
+let writeEpoch = 0;
+
+export function dbWriteEpoch(): number {
+  return writeEpoch;
+}
 
 /** Drops and closes the cached connection; used by tests and after upgrades. */
 export function resetConnection(): void {
@@ -54,6 +72,7 @@ export function resetConnection(): void {
   }
   handle = null;
   connection = null;
+  writeEpoch += 1;
 }
 
 function createProviders(db: IDBDatabase): void {
@@ -76,17 +95,6 @@ function upgrade(db: IDBDatabase, oldVersion: number): void {
     projects.createIndex('owner', 'owner');
     projects.createIndex('updatedAt', 'updatedAt');
   }
-  if (!db.objectStoreNames.contains(STORES.conversations)) {
-    db.createObjectStore(STORES.conversations, { keyPath: KEY_PATHS.conversations });
-  }
-  if (!db.objectStoreNames.contains(STORES.messages)) {
-    const messages = db.createObjectStore(STORES.messages, { keyPath: KEY_PATHS.messages });
-    messages.createIndex('conversationId', 'conversationId');
-    messages.createIndex('createdAt', 'createdAt');
-  }
-  if (!db.objectStoreNames.contains(STORES.contacts)) {
-    db.createObjectStore(STORES.contacts, { keyPath: KEY_PATHS.contacts });
-  }
   if (!db.objectStoreNames.contains(STORES.prefs)) {
     db.createObjectStore(STORES.prefs, { keyPath: KEY_PATHS.prefs });
   }
@@ -94,6 +102,50 @@ function upgrade(db: IDBDatabase, oldVersion: number): void {
     const chats = db.createObjectStore(STORES.chats, { keyPath: KEY_PATHS.chats });
     chats.createIndex('updatedAt', 'updatedAt');
     chats.createIndex('owner', 'owner');
+  }
+  if (!db.objectStoreNames.contains(STORES.projectSummaries)) {
+    const summaries = db.createObjectStore(STORES.projectSummaries, {
+      keyPath: KEY_PATHS.projectSummaries,
+    });
+    summaries.createIndex('owner', 'owner');
+    summaries.createIndex('updatedAt', 'updatedAt');
+    summaries.createIndex('kind', 'kind');
+  }
+  if (!db.objectStoreNames.contains(STORES.chatSummaries)) {
+    const summaries = db.createObjectStore(STORES.chatSummaries, {
+      keyPath: KEY_PATHS.chatSummaries,
+    });
+    summaries.createIndex('owner', 'owner');
+    summaries.createIndex('updatedAt', 'updatedAt');
+  }
+  if (!db.objectStoreNames.contains(STORES.assets)) {
+    const assets = db.createObjectStore(STORES.assets, { keyPath: KEY_PATHS.assets });
+    assets.createIndex('owner', 'owner');
+    assets.createIndex('projectId', 'projectId');
+    assets.createIndex('createdAt', 'createdAt');
+    assets.createIndex('kind', 'kind');
+  }
+  if (!db.objectStoreNames.contains(STORES.assetBlobs)) {
+    db.createObjectStore(STORES.assetBlobs, { keyPath: KEY_PATHS.assetBlobs });
+  }
+  if (!db.objectStoreNames.contains(STORES.projectVersions)) {
+    const versions = db.createObjectStore(STORES.projectVersions, {
+      keyPath: KEY_PATHS.projectVersions,
+    });
+    versions.createIndex('projectId', 'projectId');
+    versions.createIndex('createdAt', 'createdAt');
+  }
+  if (!db.objectStoreNames.contains(STORES.outbox)) {
+    const outbox = db.createObjectStore(STORES.outbox, { keyPath: KEY_PATHS.outbox });
+    outbox.createIndex('owner', 'owner');
+    outbox.createIndex('createdAt', 'createdAt');
+  }
+
+  // v4 removed browser-local social data; cloud social uses Supabase instead.
+  if (oldVersion < 4) {
+    for (const legacy of ['conversations', 'messages', 'contacts']) {
+      if (db.objectStoreNames.contains(legacy)) db.deleteObjectStore(legacy);
+    }
   }
 
   // v1 declared `providers` with keyPath `id`, but endpoints are keyed by
@@ -213,9 +265,43 @@ export async function put<T>(
   key?: IDBValidKey,
 ): Promise<IDBValidKey> {
   assertKeyPath(store, value);
-  return run<IDBValidKey>(store, 'readwrite', (s) =>
+  const result = await run<IDBValidKey>(store, 'readwrite', (s) =>
     key === undefined ? s.put(value as unknown as object) : s.put(value as unknown as object, key),
   );
+  writeEpoch += 1;
+  return result;
+}
+
+/**
+ * Writes metadata and its companion blob (or a project and its summary) in one
+ * transaction so a full disk cannot leave half an asset behind.
+ */
+export async function putMany(
+  entries: Array<{ store: StoreName; value: unknown }>,
+): Promise<void> {
+  if (entries.length === 0) return;
+  for (const entry of entries) assertKeyPath(entry.store, entry.value);
+  const db = await open();
+  const stores = Array.from(new Set(entries.map((entry) => entry.store)));
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('批量写入失败'));
+    tx.onabort = () => reject(tx.error ?? new Error('批量写入被中止'));
+    try {
+      for (const entry of entries) {
+        tx.objectStore(entry.store).put(entry.value as object);
+      }
+    } catch (error) {
+      reject(error);
+      try {
+        tx.abort();
+      } catch {
+        // the transaction already failed synchronously
+      }
+    }
+  });
+  writeEpoch += 1;
 }
 
 export function get<T>(store: StoreName, key: IDBValidKey): Promise<T | undefined> {
@@ -236,11 +322,15 @@ export function byIndex<T>(
 }
 
 export function remove(store: StoreName, key: IDBValidKey): Promise<void> {
-  return run<undefined>(store, 'readwrite', (s) => s.delete(key)).then(() => undefined);
+  return run<undefined>(store, 'readwrite', (s) => s.delete(key)).then(() => {
+    writeEpoch += 1;
+  });
 }
 
 export function clear(store: StoreName): Promise<void> {
-  return run<undefined>(store, 'readwrite', (s) => s.clear()).then(() => undefined);
+  return run<undefined>(store, 'readwrite', (s) => s.clear()).then(() => {
+    writeEpoch += 1;
+  });
 }
 
 export async function getPref<T>(key: string, fallback: T): Promise<T> {

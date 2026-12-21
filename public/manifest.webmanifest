@@ -1,18 +1,81 @@
 {
+  "id": "/",
   "name": "织境 Loomscape",
   "short_name": "织境",
-  "description": "看得见、可暂停、可接管的浏览器 AI 光标",
+  "description": "本地优先的多模态创作工作台，作品留在本机，云端账号同步社交",
+  "lang": "zh-CN",
+  "dir": "ltr",
   "start_url": "/studio",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F2EEEA",
-  "theme_color": "#F2EEEA",
+  "background_color": "#15111c",
+  "theme_color": "#15111c",
   "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "时间线",
+      "short_name": "时间线",
+      "url": "/studio/timeline",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "新建创作",
+      "short_name": "创作",
+      "url": "/studio/create",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "设置",
+      "short_name": "设置",
+      "url": "/studio/settings",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/studio/share",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

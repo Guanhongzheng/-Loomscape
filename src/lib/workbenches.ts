@@ -1,4 +1,5 @@
 import {
+  History,
   LayoutGrid,
   MessagesSquare,
   Settings2,
@@ -17,58 +18,85 @@ export type WorkbenchTile = {
   span: string;
 };
 
-export const WORKBENCHES: WorkbenchTile[] = [
-  {
-    href: '/studio/create',
-    index: '01',
-    title: '创作',
-    desc: '文本、图像、影像、声音、故事，五个工具收在同一个模块里。',
-    meta: 'text · image · video · audio · story',
-    icon: Sparkles,
-    span: '',
-  },
-  {
-    href: '/studio/chat',
-    index: '02',
-    title: '对话',
-    desc: '多轮流式问答，先检索知识库再作答，引用逐条可查。',
-    meta: 'stream · rag · citation',
-    icon: MessagesSquare,
-    span: '',
-  },
-  {
-    href: '/studio/social',
-    index: '03',
-    title: '社交',
-    desc: '用 UID 建立通讯录，同一浏览器多标签实时对话。',
-    meta: 'uid · contact · channel',
-    icon: Users,
-    span: '',
-  },
-  {
-    href: '/studio/settings',
-    index: '04',
-    title: '设置',
-    desc: '引擎、端点、密钥与记忆。全部存在本机。',
-    meta: 'engine · endpoint · data',
-    icon: Settings2,
-    span: '',
-  },
+const OVERVIEW: WorkbenchTile = {
+  href: '/studio',
+  index: '00',
+  title: '总览',
+  desc: '',
+  meta: '',
+  icon: LayoutGrid,
+  span: '',
+};
+
+const CREATE: WorkbenchTile = {
+  href: '/studio/create',
+  index: '01',
+  title: '创作',
+  desc: '文本、图像、影像、声音、故事，五个工具收在同一个模块里。',
+  meta: 'text · image · video · audio · story',
+  icon: Sparkles,
+  span: '',
+};
+
+const CHAT: WorkbenchTile = {
+  href: '/studio/chat',
+  index: '02',
+  title: '对话',
+  desc: '多轮流式问答，先检索知识库再作答，引用逐条可查。',
+  meta: 'stream · rag · citation',
+  icon: MessagesSquare,
+  span: '',
+};
+
+const SOCIAL: WorkbenchTile = {
+  href: '/studio/social',
+  index: '03',
+  title: '社交',
+  desc: '用云端 UID 建立通讯录，私聊、群聊与公告跨设备同步。',
+  meta: 'uid · contact · realtime',
+  icon: Users,
+  span: '',
+};
+
+const SETTINGS: WorkbenchTile = {
+  href: '/studio/settings',
+  index: '04',
+  title: '设置',
+  desc: '引擎、端点、密钥与记忆。全部存在本机。',
+  meta: 'engine · endpoint · data',
+  icon: Settings2,
+  span: '',
+};
+
+const TIMELINE: WorkbenchTile = {
+  href: '/studio/timeline',
+  index: '05',
+  title: '时间线',
+  desc: '作品、对话与素材的统一时间线。',
+  meta: 'local archive',
+  icon: History,
+  span: '',
+};
+
+export const WORKBENCHES: WorkbenchTile[] = [CREATE, CHAT, SOCIAL, SETTINGS];
+
+/** All studio destinations in display order; used for route titles too. */
+export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, SETTINGS];
+
+/**
+ * The desktop rail gives the four daily destinations the most weight and
+ * keeps social under its own "连接" label. Settings hangs off the bottom so it
+ * never competes with the work itself.
+ */
+export const RAIL_GROUPS: Array<{ id: string; label: string; items: WorkbenchTile[] }> = [
+  { id: 'daily', label: '日常', items: [OVERVIEW, CREATE, CHAT, TIMELINE] },
+  { id: 'connect', label: '连接', items: [SOCIAL] },
 ];
 
-/** Dock order: the overview sits first, then the workbenches in sequence. */
-export const DOCK: WorkbenchTile[] = [
-  {
-    href: '/studio',
-    index: '00',
-    title: '总览',
-    desc: '',
-    meta: '',
-    icon: LayoutGrid,
-    span: '',
-  },
-  ...WORKBENCHES,
-];
+export const SYSTEM_NAV: WorkbenchTile[] = [SETTINGS];
+
+/** Phones keep the daily four at thumb height; the rest lives in "更多". */
+export const MOBILE_NAV: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE];
 
 export const KIND_LABEL: Record<string, string> = {
   text: '文本',

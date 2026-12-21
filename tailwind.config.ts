@@ -45,8 +45,28 @@ const config: Config = {
         inset: 'var(--shadow-inset)',
         'inset-sm': 'var(--shadow-inset-sm)',
       },
+      /**
+       * Semantic type scale. Components should use these names instead of
+       * ad-hoc pixel sizes so the hierarchy stays stable across pages.
+       */
+      fontSize: {
+        display: ['30px', { lineHeight: '1.2', letterSpacing: '0.005em' }],
+        title: ['20px', { lineHeight: '1.35', letterSpacing: '0.005em' }],
+        section: ['14px', { lineHeight: '1.45' }],
+        body: ['13.5px', { lineHeight: '1.55' }],
+        small: ['12.5px', { lineHeight: '1.5' }],
+        meta: ['11.5px', { lineHeight: '1.45' }],
+        micro: ['10.5px', { lineHeight: '1.4' }],
+        large: ['15px', { lineHeight: '1.5' }],
+        subtitle: ['17px', { lineHeight: '1.4' }],
+        headline: ['24px', { lineHeight: '1.25' }],
+      },
       borderRadius: {
         xl2: '1.25rem',
+        control: '0.75rem',
+        card: '1rem',
+        panel: '1.25rem',
+        modal: '1.625rem',
       },
       transitionTimingFunction: {
         weave: 'cubic-bezier(0.22, 1, 0.36, 1)',

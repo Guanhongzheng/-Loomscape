@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
-import { ArrowRight, ChevronLeft, ChevronRight, LogIn } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, LogIn, Palette } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Mark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { PalettePicker } from '@/components/palette/palette-picker';
 import { cn } from '@/lib/cn';
 import { WeaveCanvas } from './weave-canvas';
 import { IntroBootSkeleton } from './boot-skeleton';
 import { AiCursor, AiCursorTrail } from './ai-cursor';
-import { SlideAbout, SlideCapabilities, SlideCover, SlideHero, SlideProcess } from './slides';
+import { SlideAbout, SlideCapabilities, SlideCover, SlideHero, SlideSocial } from './slides';
 import { AuthDialog } from './auth-dialog';
 
 // Avoids the server-render warning that useLayoutEffect triggers during SSR.
@@ -24,7 +26,7 @@ const SECTIONS = [
   { id: 'cover', label: '首页' },
   { id: 'intro', label: '创作' },
   { id: 'capability', label: '对话' },
-  { id: 'workflow', label: '底座' },
+  { id: 'social', label: '社交' },
   { id: 'about', label: '光标' },
 ];
 
@@ -39,6 +41,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const { user, hydrate, ready } = useAuth();
 
@@ -217,10 +220,10 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
     <>
       <main
         data-intro-index={index}
-        className="relative h-[100dvh] w-full overflow-hidden bg-[#ece6f6]"
+        className="intro-night relative h-[100dvh] w-full overflow-hidden"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_18%_12%,rgba(255,255,255,0.72),transparent_58%),radial-gradient(90%_70%_at_88%_82%,rgba(156,140,196,0.22),transparent_62%)]" />
-        <div aria-hidden="true" className="studio-aurora z-[1] opacity-80" />
+        <div className="intro-backdrop pointer-events-none absolute inset-0" />
+        <div aria-hidden="true" className="studio-aurora z-[1] opacity-60" />
         <WeaveCanvas className="pointer-events-none absolute inset-0 z-0 opacity-100" />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 z-40">
@@ -228,17 +231,21 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
             data-intro-chrome="header"
             className="pointer-events-auto relative flex w-full max-w-none items-center justify-between px-4 py-5 md:px-5 md:py-6"
           >
-            <button type="button" onClick={() => goTo(0)} className="flex items-center gap-3 text-ink">
+            <button
+              type="button"
+              onClick={() => goTo(0)}
+              className="flex items-center gap-3 text-[rgb(var(--paper))]"
+            >
               <Mark className="h-[26px] w-[26px]" />
               <span className="flex items-baseline gap-2.5">
-                <span className="text-[16px] font-semibold tracking-[0.06em]">织境</span>
-                <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.3em] text-muted sm:inline">
+                <span className="text-subtitle font-semibold tracking-[0.06em]">织境</span>
+                <span className="hidden font-mono text-micro uppercase tracking-[0.3em] text-[rgb(var(--paper))]/55 sm:inline">
                   Loomscape
                 </span>
               </span>
             </button>
 
-            <nav className="nav-surface absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full p-1 ring-1 ring-black/10 md:flex">
+            <nav className="intro-nav absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full p-1 md:flex">
               {SECTIONS.map((section, i) => (
                 <button
                   key={section.id}
@@ -246,20 +253,20 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                   onClick={() => goTo(i)}
                   aria-current={index === i ? 'page' : undefined}
                   className={cn(
-                    'relative rounded-full px-3.5 py-2 text-[12.5px] transition-[color,background-color,box-shadow] duration-150',
+                    'relative rounded-full px-3.5 py-2 text-small transition-[color,background-color,box-shadow] duration-150',
                     index === i
-                      ? 'text-ink'
-                      : 'text-muted hover:bg-white/60 hover:text-ink/90 hover:ring-1 hover:ring-black/[0.06]',
+                      ? 'text-[rgb(var(--paper))]'
+                      : 'text-[rgb(var(--paper))]/70 hover:bg-white/10 hover:text-[rgb(var(--paper))] hover:ring-1 hover:ring-white/10',
                   )}
                 >
                   {index === i ? (
                     <motion.span
                       layoutId="intro-nav-active"
-                      className="absolute inset-0 rounded-full bg-white ring-1 ring-black/[0.14] shadow-[0_1px_2px_rgba(30,42,60,0.10),0_8px_18px_-14px_rgba(30,42,60,0.45)]"
+                      className="absolute inset-0 rounded-full bg-[rgb(var(--copper))]/20 ring-1 ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_18px_-14px_rgba(0,0,0,0.85)]"
                       transition={{ type: 'tween', duration: 0.18, ease: STEP_EASE }}
                     >
                       {/* The marker lives inside the travelling pill, so it
-                          cannot arrive on a different beat than the white shape. */}
+                          cannot arrive on a different beat than the active shape. */}
                       <span
                         data-nav-underline
                         className="absolute inset-x-4 bottom-[3px] h-[2px] rounded-full bg-[rgb(var(--copper))]/75"
@@ -272,15 +279,25 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
             </nav>
 
             <div className="flex items-center gap-3">
-              <span className="hidden h-1 w-14 overflow-hidden rounded-full bg-white/40 sm:block">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="打开色卡"
+                aria-haspopup="dialog"
+                className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-meta text-[rgb(var(--paper))]/65 transition-colors hover:bg-white/10 hover:text-[rgb(var(--paper))]"
+              >
+                <Palette size={13} strokeWidth={1.7} />
+                <span className="hidden sm:inline">色卡</span>
+              </button>
+              <span className="hidden h-1 w-14 overflow-hidden rounded-full bg-white/20 sm:block">
                 <span
-                  className="block h-full w-full origin-left rounded-full bg-[rgb(var(--accent))]/55 transition-transform duration-500 ease-weave"
+                  className="block h-full w-full origin-left rounded-full bg-[rgb(var(--copper))]/75 transition-transform duration-500 ease-weave"
                   style={{ transform: `scaleX(${(index + 1) / SECTIONS.length})` }}
                 />
               </span>
-              <span className="font-mono text-[10px] tabular-nums text-muted/70">
+              <span className="font-mono text-micro tabular-nums text-[rgb(var(--paper))]/70">
                 {String(index + 1).padStart(2, '0')}
-                <span className="mx-1 text-muted/40">/</span>
+                <span className="mx-1 text-[rgb(var(--paper))]/35">/</span>
                 {String(SECTIONS.length).padStart(2, '0')}
               </span>
             </div>
@@ -291,19 +308,19 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
           ref={scrollerRef}
           className="pager no-scrollbar relative z-10 flex h-[100dvh] w-full overflow-x-auto overflow-y-hidden"
         >
-          <section className="pager-slide relative h-full w-full shrink-0 overflow-y-auto pb-24 pt-24 md:overflow-hidden">
+          <section className="pager-slide relative h-full w-full shrink-0 overflow-x-hidden overflow-y-auto pb-24 pt-24 md:overflow-hidden">
             <SlideCover onEnter={requestEnter} onLearn={() => goTo(1)} />
           </section>
-          <section className="pager-slide relative h-full w-full shrink-0 overflow-y-auto pb-24 pt-24 md:overflow-hidden">
+          <section className="pager-slide relative h-full w-full shrink-0 overflow-x-hidden overflow-y-auto pb-24 pt-24 md:overflow-hidden">
             <SlideHero />
           </section>
-          <section className="pager-slide relative h-full w-full shrink-0 overflow-y-auto pb-24 pt-24 md:overflow-hidden">
+          <section className="pager-slide relative h-full w-full shrink-0 overflow-x-hidden overflow-y-auto pb-24 pt-24 md:overflow-hidden">
             <SlideCapabilities />
           </section>
-          <section className="pager-slide relative h-full w-full shrink-0 overflow-y-auto pb-24 pt-24 md:overflow-hidden">
-            <SlideProcess />
+          <section className="pager-slide relative h-full w-full shrink-0 overflow-x-hidden overflow-y-auto pb-24 pt-24 md:overflow-hidden">
+            <SlideSocial />
           </section>
-          <section className="pager-slide relative h-full w-full shrink-0 overflow-y-auto pb-24 pt-24 md:overflow-hidden">
+          <section className="pager-slide relative h-full w-full shrink-0 overflow-x-hidden overflow-y-auto pb-24 pt-24 md:overflow-hidden">
             <SlideAbout />
           </section>
         </div>
@@ -314,28 +331,32 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-5 md:pb-6">
           <div
             data-intro-chrome="pager"
-            className="nav-surface pointer-events-auto flex h-[52px] w-[560px] max-w-[calc(100vw-2rem)] items-center justify-between gap-2 rounded-full px-3 py-1.5 sm:grid sm:grid-cols-[1fr_auto_1fr]"
+            className="intro-nav pointer-events-auto flex h-[52px] w-[560px] max-w-[calc(100vw-2rem)] items-center justify-between gap-2 rounded-full px-3 py-1.5 sm:grid sm:grid-cols-[1fr_auto_1fr]"
           >
             <div className="flex items-center justify-between gap-2">
               {user && !user.guest ? (
                 <div className="flex items-center gap-2.5 pr-1">
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-[rgb(var(--paper))]/70 font-mono text-[10px] text-ink/70">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 font-mono text-micro text-[rgb(var(--paper))]/70">
                     {user.handle.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="max-w-[7rem] truncate text-[12px] text-ink/80">{user.handle}</span>
+                  <span className="max-w-[7rem] truncate text-small text-[rgb(var(--paper))]/80">
+                    {user.handle}
+                  </span>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setAuthOpen(true)}
-                  className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:text-ink"
+                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-small text-[rgb(var(--paper))]/70 transition-colors hover:bg-white/10 hover:text-[rgb(var(--paper))]"
                 >
                   <LogIn size={13} strokeWidth={1.8} />
                   登录
-                  {ready ? null : <span className="h-1 w-1 animate-pulse rounded-full bg-muted/50" />}
+                  {ready ? null : (
+                    <span className="h-1 w-1 animate-pulse rounded-full bg-[rgb(var(--paper))]/40" />
+                  )}
                 </button>
               )}
-              <span className="hidden h-5 w-px bg-[rgb(var(--line))]/70 sm:block" />
+              <span className="hidden h-5 w-px bg-white/15 sm:block" />
             </div>
 
             <div className="flex items-center gap-1">
@@ -344,7 +365,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                 aria-label="上一页"
                 onClick={() => goTo(Math.max(index - 1, 0))}
                 disabled={index === 0}
-                className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
+                className="hidden h-7 w-7 place-items-center rounded-full text-[rgb(var(--paper))]/55 transition-colors hover:bg-white/10 hover:text-[rgb(var(--paper))] disabled:pointer-events-none disabled:opacity-25 sm:grid"
               >
                 <ChevronLeft size={14} strokeWidth={1.8} />
               </button>
@@ -362,11 +383,11 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                     {index === i ? (
                       <motion.span
                         layoutId="intro-pager-active"
-                        className="h-1.5 w-5 rounded-full bg-[rgb(var(--accent))]"
+                        className="h-1.5 w-5 rounded-full bg-[rgb(var(--copper))]"
                         transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                       />
                     ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--line))] transition-colors duration-300 group-hover:bg-muted/50" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--paper))]/30 transition-colors duration-300 group-hover:bg-[rgb(var(--paper))]/70" />
                     )}
                   </button>
                 ))}
@@ -377,7 +398,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                 aria-label="下一页"
                 onClick={() => goTo(Math.min(index + 1, SECTIONS.length - 1))}
                 disabled={index === SECTIONS.length - 1}
-                className="hidden h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-white/35 hover:text-ink disabled:pointer-events-none disabled:opacity-25 sm:grid"
+                className="hidden h-7 w-7 place-items-center rounded-full text-[rgb(var(--paper))]/55 transition-colors hover:bg-white/10 hover:text-[rgb(var(--paper))] disabled:pointer-events-none disabled:opacity-25 sm:grid"
               >
                 <ChevronRight size={14} strokeWidth={1.8} />
               </button>
@@ -389,9 +410,9 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                 index === 0 && 'hidden sm:flex',
               )}
             >
-              <span className="hidden h-5 w-px bg-[rgb(var(--line))]/70 sm:block" />
+              <span className="hidden h-5 w-px bg-white/15 sm:block" />
               <div className="flex items-center gap-1.5">
-                <span className="hidden text-[10.5px] tracking-wide text-muted/65 lg:inline">
+                <span className="hidden text-micro tracking-wide text-[rgb(var(--paper))]/55 lg:inline">
                   {SECTIONS[index].label}
                 </span>
                 {index > 0 ? (
@@ -399,13 +420,13 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                     variant="primary"
                     size="sm"
                     onClick={requestEnter}
-                    className="rounded-full px-4 shadow-[0_12px_28px_-20px_rgba(116,103,151,0.45),0_0_24px_rgba(116,103,151,0.25)]"
+                    className="intro-primary-glow rounded-full !bg-white/90 px-4 hover:!bg-white"
                   >
                     进入工作台
                     <ArrowRight size={13} strokeWidth={2} />
                   </Button>
                 ) : (
-                  <span className="hidden items-center text-muted/70 sm:flex">
+                  <span className="hidden items-center text-[rgb(var(--paper))]/65 sm:flex">
                     <span className="sr-only">滚轮 / 方向键翻阅</span>
                     <motion.span
                       aria-hidden="true"
@@ -423,7 +444,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
 
         <motion.div
           aria-hidden="true"
-          className="absolute bottom-0 left-0 z-40 h-[2px] origin-left bg-[rgb(var(--accent))]/35"
+          className="absolute bottom-0 left-0 z-40 h-[2px] origin-left bg-[rgb(var(--copper))]/50"
           style={{ scaleX: flight, width: '100%' }}
         />
 
@@ -434,7 +455,21 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
             setAuthOpen(false);
             onEnter();
           }}
+          allowGuest
+          stack="top"
         />
+
+        <Dialog
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          title="色卡"
+          description="选择一套色卡，首页与工作台的整体配色会立即更新，并保存在这台设备。"
+          width="max-w-2xl"
+        >
+          <div className="-mx-1 max-h-[62vh] overflow-y-auto px-1 pb-1">
+            <PalettePicker />
+          </div>
+        </Dialog>
       </main>
 
       {curtainMounted ? (

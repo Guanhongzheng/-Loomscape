@@ -14,6 +14,16 @@ export type EngineTask = 'embedding' | 'text';
 export type ModelSource = 'modelscope' | 'huggingface';
 export type Backend = 'webgpu' | 'wasm';
 
+/**
+ * Multimodal repos expose a conditional-generation class rather than a standard
+ * text-generation pipeline. The vendored runtime ships these classes but no
+ * image-text-to-text pipeline, so Loomscape loads the class directly and feeds
+ * it a text-only processor conversation until the multimodal UI lands.
+ */
+export type ConditionalClass =
+  | 'Qwen3_5ForConditionalGeneration'
+  | 'Gemma4ForConditionalGeneration';
+
 /** The precision that actually ships for a backend. */
 export type ModelDtype = 'q8' | 'fp16' | 'q4f16';
 
@@ -31,7 +41,20 @@ export type LocalModel = {
   task: EngineTask;
   label: string;
   note: string;
-  /** Real weight sizes on the hub, so the card cannot promise the wrong number. */
+  /** Maximum prompt+output window; used to preserve room for chat history and output. */
+  contextWindow?: number;
+  /** Load this class + AutoProcessor instead of the standard task pipeline. */
+  conditionalClass?: ConditionalClass;
+  /**
+   * Some community repos are published on only one host. Pin those to the host
+   * that actually carries their files instead of pretending both mirrors are
+   * interchangeable; other models follow the global download-source setting.
+   */
+  source?: ModelSource;
+  /**
+   * Real weight sizes on the hub, so the card cannot promise the wrong number.
+   * A zero means that precision is not published for this repo.
+   */
   sizesMB: Record<ModelDtype, number>;
   /**
    * How a precision is split on the hub. Big models ship as a small graph plus
@@ -41,8 +64,25 @@ export type LocalModel = {
    * and what a finished download has to leave on disk. Absent means one file.
    */
   weightSplit?: Partial<Record<ModelDtype, { files: number; largestMB: number }>>;
+  /**
+   * Explicit component files for a precision. Standard pipelines use
+   * `model_<dtype>.onnx`; multimodal conditional repos use names such as
+   * `decoder_model_merged_q4f16.onnx`, which the usual prefix matcher cannot
+   * recognize when deciding whether a download is complete.
+   */
+  weightFiles?: Partial<Record<ModelDtype, string[]>>;
   dims?: number;
   languages: string;
+  /**
+   * Pooling for feature-extraction. Existing BGE repos use CLS and the other
+   * legacy embedders use mean; Qwen3-Embedding needs the last token instead.
+   */
+  pooling?: 'cls' | 'mean' | 'last_token';
+  /**
+   * Instruction prefix used only when encoding a search query. Documents must
+   * stay unprefixed, which is why this lives on the model beside its pooling.
+   */
+  queryPrefix?: string;
   /** ChatML prefill that closes a hybrid-reasoning model's think block. */
   prefill?: string;
   /**
@@ -66,6 +106,11 @@ export type LocalModel = {
 /** Whether a model has a weight file this backend can actually run. */
 export function canRun(model: LocalModel, backend: Backend): boolean {
   return model.requires !== 'webgpu' || backend === 'webgpu';
+}
+
+/** Which host a model's files should be fetched from. */
+export function sourceFor(model: LocalModel, preferred: ModelSource): ModelSource {
+  return model.source ?? preferred;
 }
 
 /**
@@ -117,13 +162,19 @@ export function dtypeFor(
   precision: GpuPrecision = 'fp16',
 ): ModelDtype {
   if (backend !== 'webgpu') return 'q8';
-  const fourBit = precision === 'q4f16' && model.task === 'text' && model.sizesMB.q4f16 > 0;
+  const fourBit =
+    precision === 'q4f16' &&
+    model.task === 'text' &&
+    model.sizesMB.q4f16 > 0;
   const wanted: ModelDtype = fourBit ? 'q4f16' : 'fp16';
-  // A precision has to survive two tests: the file must be small enough for ORT
-  // to open, and the session must fit its pool. Qwen2.5 1.5B fails the first on
-  // fp16 (2.96GB single file), Qwen3 4B fails the second (7.7GB of fp16 shards
-  // against a 6GB GPU budget). Both are answered the same way: use 4-bit.
+  // A precision has to survive three tests: the repo must publish it, the file
+  // must be small enough for ORT to open, and the session must fit its pool.
+  // Qwen2.5 1.5B fails the second on fp16 (2.96GB single file), Qwen3 4B fails
+  // the third (7.7GB of fp16 shards against a 6GB GPU budget), and the
+  // external-data Qwen3 1.7B repo only publishes q8 and q4f16. All three are
+  // answered the same way: use a precision that can actually be fetched.
   const fits = (dtype: ModelDtype) => {
+    if (model.sizesMB[dtype] <= 0) return false;
     const pool = poolOf(backend as Backend);
     return (
       !exceedsWeightLimit(model, dtype) &&
@@ -131,7 +182,8 @@ export function dtypeFor(
     );
   };
   if (fits(wanted)) return wanted;
-  if (wanted === 'fp16' && fits('q4f16')) return 'q4f16';
+  if (wanted !== 'q4f16' && fits('q4f16')) return 'q4f16';
+  if (wanted !== 'fp16' && fits('fp16')) return 'fp16';
   return wanted;
 }
 
@@ -179,8 +231,32 @@ export const LOCAL_EMBEDDINGS: LocalModel[] = [
     dims: 1024,
     languages: '多语',
   },
+  {
+    id: 'qwen3-embedding-0.6b',
+    repo: 'onnx-community/Qwen3-Embedding-0.6B-ONNX',
+    task: 'embedding',
+    label: 'Qwen3 Embedding 0.6B',
+    note: '多语言检索新档：查询带指令、文档不带；WebGPU fp16 约 1.14GB，WASM int8 约 585MB',
+    sizesMB: { q8: 585, fp16: 1144, q4f16: 541 },
+    // The fp16 graph is a small file plus one 1.14GB external-data blob.
+    weightSplit: {
+      fp16: { files: 2, largestMB: 1144 },
+    },
+    dims: 1024,
+    languages: '中英等 100+',
+    pooling: 'last_token',
+    queryPrefix:
+      'Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:',
+    minMemoryGB: 4,
+  },
 ];
 
+/**
+ * Text-generation checkpoints only. Gemma 4 E2B/E4B and the Qwen3.5 small
+ * ONNX repos are any-to-any / image-text-to-text conditional-generation models;
+ * they need a separate multimodal runtime path and must not be listed here as
+ * if they were ordinary text pipelines.
+ */
 export const LOCAL_TEXT: LocalModel[] = [
   {
     id: 'qwen3-0.6b',
@@ -188,6 +264,7 @@ export const LOCAL_TEXT: LocalModel[] = [
     task: 'text',
     label: 'Qwen3 0.6B',
     note: '默认档：中文问答、摘要、短句可用；长句改写仍会跑偏，算术交给计算器',
+    contextWindow: 32768,
     sizesMB: { q8: 589, fp16: 1147, q4f16: 543 },
     languages: '中英等 100+',
     // The model card's own template closes the think block this way for
@@ -201,6 +278,7 @@ export const LOCAL_TEXT: LocalModel[] = [
     task: 'text',
     label: 'Gemma 3 270M',
     note: '最轻的一档：4 位权重 260MB，冷启动最快；中文能用但明显弱于 0.6B，适合短句与预览',
+    contextWindow: 32768,
     sizesMB: { q8: 520, fp16: 544, q4f16: 260 },
     // Shipped as a 0.2MB graph plus one `_data` blob.
     weightSplit: {
@@ -216,11 +294,81 @@ export const LOCAL_TEXT: LocalModel[] = [
     requires: 'webgpu',
   },
   {
+    id: 'qwen3-1.7b',
+    repo: 'Agentic-Company/Qwen3-1.7B-ONNX-external-data',
+    task: 'text',
+    label: 'Qwen3 1.7B',
+    note: '中档：比 0.6B 更稳的中文问答和改写；4 位权重约 1.33GB，只走 WebGPU；需从 Hugging Face 下载',
+    contextWindow: 32768,
+    source: 'huggingface',
+    // The upstream onnx-community q4f16 and int8 files are single ~1.4–1.7GB
+    // graphs that onnxruntime-web aborts on. This repo is the same graphs
+    // re-saved with ONNX external data, which is what lets the browser load
+    // them at all. It publishes no fp16 pair.
+    sizesMB: { q8: 1661, fp16: 0, q4f16: 1360 },
+    weightSplit: {
+      q8: { files: 2, largestMB: 1661 },
+      q4f16: { files: 2, largestMB: 1360 },
+    },
+    languages: '中英等 100+',
+    prefill: '<think>\n\n</think>\n\n',
+    minMemoryGB: 4,
+    requires: 'webgpu',
+  },
+  {
+    id: 'qwen3.5-0.8b',
+    repo: 'onnx-community/Qwen3.5-0.8B-ONNX',
+    task: 'text',
+    label: 'Qwen3.5 0.8B',
+    note: '新多模态档：Qwen3.5 0.8B，当前先用于文本；4 位权重约 617MB，只走 WebGPU',
+    contextWindow: 32768,
+    conditionalClass: 'Qwen3_5ForConditionalGeneration',
+    sizesMB: { q8: 1231, fp16: 2117, q4f16: 617 },
+    // Three components (decoder, token embeddings, vision encoder), each split
+    // into its graph and an external-data blob. The vision encoder loads with
+    // the class; leaving its files out would make a full download look partial.
+    weightSplit: {
+      q8: { files: 6, largestMB: 833 },
+      fp16: { files: 6, largestMB: 1437 },
+      q4f16: { files: 6, largestMB: 417 },
+    },
+    weightFiles: {
+      q8: [
+        'decoder_model_merged_quantized.onnx',
+        'decoder_model_merged_quantized.onnx_data',
+        'embed_tokens_quantized.onnx',
+        'embed_tokens_quantized.onnx_data',
+        'vision_encoder_quantized.onnx',
+        'vision_encoder_quantized.onnx_data',
+      ],
+      fp16: [
+        'decoder_model_merged_fp16.onnx',
+        'decoder_model_merged_fp16.onnx_data',
+        'embed_tokens_fp16.onnx',
+        'embed_tokens_fp16.onnx_data',
+        'vision_encoder_fp16.onnx',
+        'vision_encoder_fp16.onnx_data',
+      ],
+      q4f16: [
+        'decoder_model_merged_q4f16.onnx',
+        'decoder_model_merged_q4f16.onnx_data',
+        'embed_tokens_q4f16.onnx',
+        'embed_tokens_q4f16.onnx_data',
+        'vision_encoder_q4f16.onnx',
+        'vision_encoder_q4f16.onnx_data',
+      ],
+    },
+    languages: '多语 201',
+    minMemoryGB: 4,
+    requires: 'webgpu',
+  },
+  {
     id: 'qwen3-4b',
     repo: 'onnx-community/Qwen3-4B-ONNX',
     task: 'text',
     label: 'Qwen3 4B',
     note: '上限档：4 位分三片、合计 2.6GB，推理明显强于 1.5B；会话约需 3.5GB 显存，只有 4 位可用',
+    contextWindow: 32768,
     // No int8 file exists for this repo, and fp16 is 7.7GB of shards — the GPU
     // budget rules it out, so 4-bit is the only path.
     sizesMB: { q8: 0, fp16: 7683, q4f16: 2702 },
@@ -233,11 +381,71 @@ export const LOCAL_TEXT: LocalModel[] = [
     requires: 'webgpu',
   },
   {
+    id: 'gemma-4-e2b',
+    repo: 'onnx-community/gemma-4-E2B-it-ONNX',
+    task: 'text',
+    label: 'Gemma 4 E2B',
+    note: '高配多模态档：Gemma 4 E2B，当前先用于文本；4 位权重约 3.15GB，建议大显存 WebGPU',
+    contextWindow: 32768,
+    conditionalClass: 'Gemma4ForConditionalGeneration',
+    // Four components: decoder, embeddings, vision and audio. Every component
+    // is loaded with the conditional-generation class, so the cache needs all
+    // of their graph and external-data files to call a precision complete.
+    sizesMB: { q8: 6449, fp16: 10673, q4f16: 3225 },
+    weightSplit: {
+      q8: { files: 11, largestMB: 2240 },
+      fp16: { files: 11, largestMB: 4480 },
+      q4f16: { files: 8, largestMB: 1517 },
+    },
+    weightFiles: {
+      q8: [
+        'audio_encoder_quantized.onnx',
+        'audio_encoder_quantized.onnx_data',
+        'decoder_model_merged_quantized.onnx',
+        'decoder_model_merged_quantized.onnx_data',
+        'decoder_model_merged_quantized.onnx_data_1',
+        'embed_tokens_quantized.onnx',
+        'embed_tokens_quantized.onnx_data',
+        'embed_tokens_quantized.onnx_data_1',
+        'embed_tokens_quantized.onnx_data_2',
+        'vision_encoder_quantized.onnx',
+        'vision_encoder_quantized.onnx_data',
+      ],
+      fp16: [
+        'audio_encoder_fp16.onnx',
+        'audio_encoder_fp16.onnx_data',
+        'decoder_model_merged_fp16.onnx',
+        'decoder_model_merged_fp16.onnx_data',
+        'decoder_model_merged_fp16.onnx_data_1',
+        'decoder_model_merged_fp16.onnx_data_2',
+        'embed_tokens_fp16.onnx',
+        'embed_tokens_fp16.onnx_data',
+        'embed_tokens_fp16.onnx_data_1',
+        'vision_encoder_fp16.onnx',
+        'vision_encoder_fp16.onnx_data',
+      ],
+      q4f16: [
+        'audio_encoder_q4f16.onnx',
+        'audio_encoder_q4f16.onnx_data',
+        'decoder_model_merged_q4f16.onnx',
+        'decoder_model_merged_q4f16.onnx_data',
+        'embed_tokens_q4f16.onnx',
+        'embed_tokens_q4f16.onnx_data',
+        'vision_encoder_q4f16.onnx',
+        'vision_encoder_q4f16.onnx_data',
+      ],
+    },
+    languages: '多语 140+',
+    minMemoryGB: 8,
+    requires: 'webgpu',
+  },
+  {
     id: 'llama-3.2-3b',
     repo: 'onnx-community/Llama-3.2-3B-Instruct',
     task: 'text',
     label: 'Llama 3.2 3B',
     note: '另一族的 3B 档：英文写作与指令跟随稳，中文解释偏浅；权重两片共 2.2GB，仅 WebGPU',
+    contextWindow: 131072,
     // The repo publishes no int8 file, and fp16 is 5.9GB of shards — over the
     // GPU budget, so 4-bit is the only path here as well.
     sizesMB: { q8: 0, fp16: 5920, q4f16: 2296 },
@@ -256,6 +464,7 @@ export const LOCAL_TEXT: LocalModel[] = [
     task: 'text',
     label: 'Qwen2.5 1.5B',
     note: '另一族的中文档：写得更稳、更少跑题；int8 同样超出 wasm 堆，只能 WebGPU 4 位',
+    contextWindow: 32768,
     sizesMB: { q8: 1506, fp16: 2961, q4f16: 1165 },
     languages: '中英等 29',
     minMemoryGB: 6,
@@ -601,6 +810,7 @@ export const useModelRuntime = create<RuntimeStore>((set) => ({
 
 export function formatBytes(bytes?: number): string {
   if (!bytes || bytes <= 0) return '—';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;

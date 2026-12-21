@@ -60,14 +60,14 @@ export function EmbeddingGate() {
       aria-modal="true"
       aria-label="切换嵌入模型"
     >
-      <div className="modal-card w-[min(94vw,440px)] rounded-2xl border border-white/70 bg-white/85 p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)] backdrop-blur-xl">
+      <div className="modal-card w-[min(94vw,440px)] rounded-card border border-white/70 bg-white/85 p-5 shadow-[0_40px_90px_-40px_rgba(61,54,72,0.7)] backdrop-blur-xl">
         {phase === 'confirm' ? (
           <>
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.24em] text-muted/60">
+            <p className="font-mono text-micro uppercase tracking-[0.24em] text-muted/60">
               embedding
             </p>
-            <h2 className="mt-2 font-serif text-[19px] text-ink">切换嵌入模型</h2>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+            <h2 className="mt-2 font-serif text-title text-ink">切换嵌入模型</h2>
+            <p className="mt-2 text-small leading-relaxed text-muted">
               即将切换到「{label}」。库里
               {estimate ? ` ${estimate.docs} 篇资料（${estimate.chunks} 段）` : '部分资料'}
               是别的模型建的，切换后它们会暂时无法被检索——原文不会删除，切回来就恢复。
@@ -77,14 +77,14 @@ export function EmbeddingGate() {
                 type="button"
                 autoFocus
                 onClick={() => void switchOnly()}
-                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-ink transition-colors hover:bg-white/70"
+                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-ink transition-colors hover:bg-white/70"
               >
                 仅切换
               </button>
               <button
                 type="button"
                 onClick={goWarning}
-                className="h-9 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 px-4 text-[12px] font-medium text-[rgb(var(--accent))] transition-colors hover:bg-white/85"
+                className="h-9 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 px-4 text-small font-medium text-[rgb(var(--accent))] transition-colors hover:bg-white/85"
               >
                 切换并重建
               </button>
@@ -98,10 +98,10 @@ export function EmbeddingGate() {
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#B4453A]/12 text-[#B4453A]">
                 <AlertTriangle size={16} />
               </span>
-              <h2 className="font-serif text-[19px] text-ink">确认重建索引</h2>
+              <h2 className="font-serif text-title text-ink">确认重建索引</h2>
             </div>
 
-            <dl className="mt-4 space-y-2 rounded-xl border border-[rgb(var(--ink))]/10 bg-white/55 p-3 text-[12px]">
+            <dl className="mt-4 space-y-2 rounded-control border border-[rgb(var(--ink))]/10 bg-white/55 p-3 text-small">
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted">待重建</dt>
                 <dd className="text-ink">
@@ -119,7 +119,7 @@ export function EmbeddingGate() {
               </div>
             </dl>
 
-            <label className="mt-3 flex items-center justify-between gap-3 text-[11.5px] text-muted">
+            <label className="mt-3 flex items-center justify-between gap-3 text-meta text-muted">
               <span>
                 单价（元 / 百万 token）
                 <span className="ml-1 text-muted/60">
@@ -132,11 +132,11 @@ export function EmbeddingGate() {
                 step={0.1}
                 value={Number.isFinite(price) ? price : DEFAULT_EMBED_PRICE}
                 onChange={(event) => void savePrice(Number(event.target.value))}
-                className="h-8 w-20 rounded-lg border border-[rgb(var(--ink))]/12 bg-white/70 px-2 text-right text-[12px] text-ink outline-none focus:border-[rgb(var(--accent))]/50"
+                className="h-8 w-20 rounded-lg border border-[rgb(var(--ink))]/12 bg-white/70 px-2 text-right text-small text-ink outline-none focus:border-[rgb(var(--accent))]/50"
               />
             </label>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-muted/80">
+            <p className="mt-3 text-meta leading-relaxed text-muted/80">
               重建期间会逐篇重算向量，完成前旧资料检索不到；原文始终保留。失败可重试，已完成的部分不会重跑。
             </p>
 
@@ -145,14 +145,14 @@ export function EmbeddingGate() {
                 type="button"
                 autoFocus
                 onClick={back}
-                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-ink transition-colors hover:bg-white/70"
+                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-ink transition-colors hover:bg-white/70"
               >
                 取消
               </button>
               <button
                 type="button"
                 onClick={() => void rebuild()}
-                className="h-9 rounded-full bg-[#B4453A] px-4 text-[12px] font-medium text-white shadow-[0_10px_22px_-14px_rgba(180,69,58,0.8)] transition-colors hover:bg-[#9E3A31]"
+                className="h-9 rounded-full bg-[#B4453A] px-4 text-small font-medium text-white shadow-[0_10px_22px_-14px_rgba(180,69,58,0.8)] transition-colors hover:bg-[#9E3A31]"
               >
                 我确认，开始重建
               </button>
@@ -164,9 +164,9 @@ export function EmbeddingGate() {
           <>
             <div className="flex items-center gap-2">
               <Loader2 size={16} className="animate-spin text-[rgb(var(--accent))]" />
-              <h2 className="font-serif text-[19px] text-ink">正在重建索引</h2>
+              <h2 className="font-serif text-title text-ink">正在重建索引</h2>
             </div>
-            <p className="mt-2 text-[12px] text-muted">
+            <p className="mt-2 text-small text-muted">
               {progress ? `${progress.doneDocs} / ${progress.totalDocs} 篇` : '准备中'}
               {progress ? ` · ${progress.doneChunks} / ${progress.totalChunks} 段` : ''}
             </p>
@@ -180,7 +180,7 @@ export function EmbeddingGate() {
               <button
                 type="button"
                 onClick={stop}
-                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-muted transition-colors hover:text-ink"
+                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-muted transition-colors hover:text-ink"
               >
                 停止
               </button>
@@ -190,8 +190,8 @@ export function EmbeddingGate() {
 
         {phase === 'done' ? (
           <>
-            <h2 className="font-serif text-[19px] text-ink">重建完成</h2>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+            <h2 className="font-serif text-title text-ink">重建完成</h2>
+            <p className="mt-2 text-small leading-relaxed text-muted">
               已重建 {progress?.doneDocs ?? 0} 篇 / {progress?.doneChunks ?? 0} 段，现在可以用新模型检索了。
             </p>
             <div className="mt-5 flex justify-end">
@@ -199,7 +199,7 @@ export function EmbeddingGate() {
                 type="button"
                 autoFocus
                 onClick={close}
-                className="h-9 rounded-full bg-[rgb(var(--accent))] px-4 text-[12px] text-white"
+                className="h-9 rounded-full bg-[rgb(var(--accent))] px-4 text-small text-white"
               >
                 完成
               </button>
@@ -213,23 +213,23 @@ export function EmbeddingGate() {
               <span className="grid h-8 w-8 place-items-center rounded-full bg-[#B4453A]/12 text-[#B4453A]">
                 <AlertTriangle size={16} />
               </span>
-              <h2 className="font-serif text-[19px] text-ink">重建没有全部完成</h2>
+              <h2 className="font-serif text-title text-ink">重建没有全部完成</h2>
             </div>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+            <p className="mt-2 text-small leading-relaxed text-muted">
               {error ?? '未知错误'}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={close}
-                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-[12px] text-ink transition-colors hover:bg-white/70"
+                className="h-9 rounded-full border border-[rgb(var(--ink))]/12 px-4 text-small text-ink transition-colors hover:bg-white/70"
               >
                 关闭
               </button>
               <button
                 type="button"
                 onClick={() => void rebuild()}
-                className="h-9 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 px-4 text-[12px] font-medium text-[rgb(var(--accent))]"
+                className="h-9 rounded-full border border-[rgb(var(--accent))]/25 bg-white/65 px-4 text-small font-medium text-[rgb(var(--accent))]"
               >
                 继续重试
               </button>

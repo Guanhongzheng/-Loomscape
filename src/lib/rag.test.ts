@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { chunkText, systemPrompt, composeRagContext, usedCitations } from '@/lib/rag';
+import {
+  approximateTokens,
+  chunkText,
+  composeRagContext,
+  composeRagContextByTokens,
+  systemPrompt,
+  usedCitations,
+} from '@/lib/rag';
 
 const paragraph = (seed: string, length = 160) => `${seed}。${'这是一段测试内容，用来验证分块边界。'.repeat(Math.ceil(length / 18)).slice(0, length)}`;
 
@@ -85,6 +92,38 @@ describe('composeRagContext', () => {
     const context = composeRagContext(sources, 600);
     expect(context.length).toBeLessThan(1400);
     expect(context).not.toContain('[10]');
+  });
+});
+
+describe('composeRagContextByTokens', () => {
+  it('returns nothing without sources or budget', () => {
+    expect(composeRagContextByTokens([], 400)).toBe('');
+    expect(composeRagContextByTokens([{ order: 1, text: '夜里的旧书店' }], 0)).toBe('');
+  });
+
+  it('keeps the whole block, including the instructions, inside the token budget', () => {
+    const sources = Array.from({ length: 4 }, (_, index) => ({
+      order: index + 1,
+      title: `资料 ${index + 1}`,
+      text: '夜里的旧书店只开三盏灯。'.repeat(60),
+    }));
+    const context = composeRagContextByTokens(sources, 500);
+    expect(context).toContain('[1]');
+    expect(context).toContain('标注它的编号');
+    expect(approximateTokens(context)).toBeLessThanOrEqual(500);
+  });
+
+  it('lets more sources fit when the budget grows', () => {
+    const sources = [
+      { order: 1, title: '品牌手册', text: '夜里的旧书店只开三盏灯，灯是暖的。' },
+      { order: 2, title: '访谈', text: '店主喜欢克制、短句和留白。' },
+      { order: 3, title: '旧笔记', text: '开场先写雨，再写门铃。' },
+    ];
+    const small = composeRagContextByTokens(sources, 120);
+    const large = composeRagContextByTokens(sources, 1200);
+    expect(large.length).toBeGreaterThan(small.length);
+    expect(large).toContain('[3]');
+    expect(approximateTokens(large)).toBeLessThanOrEqual(1200);
   });
 });
 

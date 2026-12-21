@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/cn';
 import { nextTabIndex } from '@/lib/roving';
 
@@ -23,6 +23,7 @@ export function Segmented<T extends string>({
 }) {
   const id = useId();
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const reduceMotion = useReducedMotion();
   return (
     <div
       role="tablist"
@@ -59,7 +60,7 @@ export function Segmented<T extends string>({
             }}
             className={cn(
               'relative rounded-full font-medium transition-colors duration-300',
-              size === 'sm' ? 'h-7 px-3 text-[12px]' : 'h-8 px-4 text-[13px]',
+              size === 'sm' ? 'h-7 px-3 text-small' : 'h-8 px-4 text-body',
               active ? 'text-ink' : 'text-muted hover:text-ink/80',
             )}
           >
@@ -72,7 +73,11 @@ export function Segmented<T extends string>({
                     ? 'border-white/70 bg-white/85'
                     : 'border-[rgb(var(--line))]/70 bg-[rgb(var(--surface))]',
                 )}
-                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 420, damping: 34 }
+                }
               />
             ) : null}
             <span className="relative">{option.label}</span>
@@ -94,12 +99,13 @@ export function Switch({
   label: string;
   description?: string;
 }) {
+  const reduceMotion = useReducedMotion();
   return (
     <div className="flex items-start justify-between gap-6">
       <div className="min-w-0">
-        <div className="text-[13px] font-medium text-ink">{label}</div>
+        <div className="text-body font-medium text-ink">{label}</div>
         {description ? (
-          <p className="mt-1 text-[11.5px] leading-relaxed text-muted">{description}</p>
+          <p className="mt-1 text-meta leading-relaxed text-muted">{description}</p>
         ) : null}
       </div>
       <button
@@ -118,7 +124,11 @@ export function Switch({
         <motion.span
           className="absolute top-1 h-5 w-5 rounded-full bg-[rgb(var(--surface))] shadow-[0_1px_3px_rgba(44,36,26,0.25)]"
           animate={{ left: checked ? 24 : 4 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { type: 'spring', stiffness: 520, damping: 32 }
+          }
         >
           <span
             className={cn(
@@ -152,8 +162,8 @@ export function Slider({
   return (
     <div>
       <div className="mb-3 flex items-baseline justify-between">
-        <span className="text-[12px] font-medium tracking-wide text-muted">{label}</span>
-        <span className="font-mono text-[11px] tabular-nums text-ink/70">{display ?? value}</span>
+        <span className="text-small font-medium tracking-wide text-muted">{label}</span>
+        <span className="font-mono text-meta tabular-nums text-ink/70">{display ?? value}</span>
       </div>
       <input
         type="range"

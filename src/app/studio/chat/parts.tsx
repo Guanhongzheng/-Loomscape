@@ -31,7 +31,15 @@ export const SUGGESTIONS = [
 ];
 
 export function sourceLabel(hit: RecallHit): string {
-  return hit.record.source ? `《${hit.record.source.docTitle}》` : '记忆';
+  const source = hit.record.source;
+  if (!source) return '记忆';
+  if (source.card) {
+    if (source.origin === 'profile') return '长期画像';
+    if (source.origin === 'project') return `《${source.docTitle}》项目卡`;
+    if (source.origin === 'chat') return `《${source.docTitle}》会话卡`;
+    return `《${source.docTitle}》摘要`;
+  }
+  return `《${source.docTitle}》`;
 }
 
 /**
@@ -48,13 +56,13 @@ export function SourceList({ text, sources }: { text: string; sources: RecallHit
           <li
             key={hit.record.id}
             className={cn(
-              'flex gap-2 text-[11.5px] leading-relaxed',
+              'flex gap-2 text-meta leading-relaxed',
               used ? 'text-muted' : 'text-muted/60',
             )}
           >
             <span
               className={cn(
-                'mt-px shrink-0 font-mono text-[10.5px]',
+                'mt-px shrink-0 font-mono text-micro',
                 used ? 'text-[rgb(var(--copper))]' : 'text-muted/40',
               )}
             >
@@ -78,8 +86,9 @@ export function retrievalAnswer(hits: RecallHit[]): string {
     return '本地知识库里没有找到相关片段。可以在右侧导入资料，或先在设置里连接一个模型端点。';
   }
   const lines = hits.map((hit, index) => {
-    const position = hit.record.source
-      ? ` 片段 ${hit.record.source.chunk + 1}/${hit.record.source.total}`
+    const source = hit.record.source;
+    const position = source && !source.card
+      ? ` 片段 ${source.chunk + 1}/${source.total}`
       : '';
     return `[${index + 1}] ${sourceLabel(hit)}${position}\n${hit.record.text.slice(0, 220)}`;
   });
@@ -194,13 +203,13 @@ export function ChatSessionPanel({
     <Panel
       className="flex h-full min-h-0 flex-col"
       bodyClassName="min-h-0 flex-1 overflow-y-auto"
-      title="会话"
-      hint={sessions.length ? `${sessions.length} 个` : '刷新后仍在'}
+      title="历史对话"
+      hint={sessions.length ? `${sessions.length} 个` : '自动保存在本机'}
       action={
         <button
           type="button"
           onClick={() => void onNew()}
-          className="flex items-center gap-1 text-[11.5px] text-muted transition-colors hover:text-ink"
+          className="flex items-center gap-1 text-meta text-muted transition-colors hover:text-ink"
         >
           <Plus size={12} />
           新建
@@ -208,7 +217,7 @@ export function ChatSessionPanel({
       }
     >
       {sessions.length === 0 ? (
-        <p className="text-[11.5px] leading-relaxed text-muted/75">
+        <p className="text-meta leading-relaxed text-muted/75">
           发送第一条消息后自动保存。刷新页面、换工作台回来，都能接着上次的对话。
         </p>
       ) : (
@@ -221,7 +230,7 @@ export function ChatSessionPanel({
                 data-session={row.id}
                 data-active={active ? 'true' : 'false'}
                 className={cn(
-                  'group flex items-start gap-1.5 rounded-xl border px-3 py-2',
+                  'group flex items-start gap-1.5 rounded-control border px-3 py-2',
                   active
                     ? 'border-white/55 bg-white/40 backdrop-blur-md'
                     : 'border-transparent hover:bg-white/20',
@@ -237,8 +246,8 @@ export function ChatSessionPanel({
                       if (event.key === 'Enter') onCommit();
                       if (event.key === 'Escape') onCancel();
                     }}
-                    className="h-7 text-[12px]"
-                    aria-label="会话标题"
+                    className="h-7 text-small"
+                    aria-label="对话标题"
                   />
                 ) : (
                   <button
@@ -246,8 +255,8 @@ export function ChatSessionPanel({
                     onClick={() => void onOpen(row.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="truncate text-[12.5px] text-ink/90">{row.title}</div>
-                    <div className="font-mono text-[10px] text-muted/65">
+                    <div className="truncate text-small text-ink/90">{row.title}</div>
+                    <div className="font-mono text-micro text-muted/65">
                       {timeAgo(row.updatedAt)} · {row.turns} 轮
                     </div>
                   </button>
@@ -256,7 +265,7 @@ export function ChatSessionPanel({
                 {active && !editing ? (
                   <button
                     type="button"
-                    aria-label="重命名会话"
+                    aria-label="重命名对话"
                     onClick={() => onBeginRename(row)}
                     className="grid h-6 w-6 shrink-0 place-items-center rounded-lg text-muted/50 transition-colors hover:bg-[rgb(var(--sunken))] hover:text-ink"
                   >

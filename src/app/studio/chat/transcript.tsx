@@ -47,7 +47,7 @@ export function Transcript({
                     key={item}
                     type="button"
                     onClick={() => onSuggestion(item)}
-                    className="rounded-full border border-white/60 bg-white/40 px-3 py-1.5 text-[11.5px] text-muted shadow-[var(--shadow-neu-sm)] backdrop-blur-md transition-colors hover:border-white/80 hover:text-ink"
+                    className="rounded-full border border-white/60 bg-white/40 px-3 py-1.5 text-meta text-muted shadow-[var(--shadow-neu-sm)] backdrop-blur-md transition-colors hover:border-white/80 hover:text-ink"
                   >
                     {item}
                   </button>
@@ -61,7 +61,10 @@ export function Transcript({
               <article
                 key={turn.id}
                 data-turn={turn.role}
-                className={cn(turn.role === 'user' ? 'flex flex-col items-end' : undefined)}
+                className={cn(
+                  'render-lazy',
+                  turn.role === 'user' ? 'flex flex-col items-end' : undefined,
+                )}
               >
                 {turn.role === 'user' ? (
                   <>
@@ -73,20 +76,26 @@ export function Transcript({
                             href={src}
                             target="_blank"
                             rel="noreferrer"
-                            className="h-24 w-24 overflow-hidden rounded-xl border border-white/70 shadow-[var(--shadow-neu-sm)]"
+                            className="h-24 w-24 overflow-hidden rounded-control border border-white/70 shadow-[var(--shadow-neu-sm)]"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={src} alt="附件" className="h-full w-full object-cover" />
+                            <img
+                              src={src}
+                              alt="附件"
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
                           </a>
                         ))}
                       </div>
                     ) : null}
                     {turn.text ? (
-                      <p className="max-w-[78%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[rgb(var(--accent))] px-4 py-3 text-[13.5px] leading-[1.75] text-[rgb(var(--surface))] shadow-[var(--shadow-accent)]">
+                      <p className="max-w-[78%] whitespace-pre-wrap rounded-card rounded-br-md bg-[rgb(var(--accent))] px-4 py-3 text-body leading-[1.75] text-[rgb(var(--surface))] shadow-[var(--shadow-accent)]">
                         {turn.text}
                       </p>
                     ) : null}
-                    <span className="mt-1.5 pr-1 font-mono text-[9.5px] uppercase tracking-[0.18em] text-muted/60">
+                    <span className="mt-1.5 pr-1 font-mono text-micro uppercase tracking-[0.18em] text-muted/60">
                       {new Date(turn.at).toLocaleTimeString('zh-CN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -95,7 +104,7 @@ export function Transcript({
                   </>
                 ) : (
                   <>
-                    <div className="rounded-2xl border border-white/60 bg-white/45 px-4 py-4 shadow-[var(--shadow-neu-sm)] backdrop-blur-xl md:px-5">
+                    <div className="rounded-card border border-white/60 bg-white/45 px-4 py-4 shadow-[var(--shadow-neu-sm)] backdrop-blur-xl md:px-5">
                       {turn.text ? (
                         <RichText text={turn.text} />
                       ) : (
@@ -111,7 +120,7 @@ export function Transcript({
 
                     {turn.sources?.length ? (
                       <div className="mt-3 space-y-1.5">
-                        <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-muted/60">
+                        <div className="flex items-center gap-1.5 font-mono text-micro uppercase tracking-[0.16em] text-muted/60">
                           <Database size={11} />
                           {turn.sources.length} 条来源
                         </div>
@@ -120,7 +129,7 @@ export function Transcript({
                     ) : null}
 
                     <div className="mt-3 flex items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted/55">
+                      <span className="font-mono text-micro uppercase tracking-[0.16em] text-muted/55">
                         {MODE_LABEL[turn.mode ?? 'cloud']}
                       </span>
                       {turn.text ? (
@@ -132,7 +141,7 @@ export function Transcript({
                               .then(() => toast('已复制', 'success'))
                               .catch(() => toast('无法访问剪贴板', 'error'));
                           }}
-                          className="ml-auto rounded-lg px-2 py-1 text-[11.5px] text-muted transition-colors hover:bg-[rgb(var(--sunken))]/70 hover:text-ink"
+                          className="ml-auto rounded-lg px-2 py-1 text-meta text-muted transition-colors hover:bg-[rgb(var(--sunken))]/70 hover:text-ink"
                         >
                           复制
                         </button>
@@ -144,14 +153,14 @@ export function Transcript({
             ))}
 
             {busy && !turns.some((turn) => turn.role === 'assistant' && !turn.text) ? (
-              <div className="flex items-center gap-2 text-[11.5px] text-muted">
+              <div className="flex items-center gap-2 text-meta text-muted">
                 <Loader2 size={12} className="animate-spin" />
                 正在生成，可随时停止
               </div>
             ) : null}
 
             {error ? (
-              <p className="rounded-xl border border-[#8c3b32]/20 bg-[#f3e2df] px-3.5 py-2.5 text-[12px] text-[#8c3b32]">
+              <p className="rounded-control border border-[#8c3b32]/20 bg-[#f3e2df] px-3.5 py-2.5 text-small text-[#8c3b32]">
                 {error.message}
               </p>
             ) : null}

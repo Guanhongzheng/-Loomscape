@@ -32,6 +32,32 @@ export function promptFor(
   return chatPrompt(system, turns, prefill);
 }
 
+/**
+ * Messages for models whose processor owns the chat template. Qwen3.5 and
+ * Gemma 4 expect interleaved content arrays even for pure text, and their own
+ * template decides whether the model's reasoning channel is opened.
+ */
+export function chatMessages(
+  system: string,
+  turns: Array<{ role: string; content: string }>,
+): Array<{
+  role: 'system' | 'user' | 'assistant';
+  content: string | Array<{ type: 'text'; text: string }>;
+}> {
+  const messages: Array<{
+    role: 'system' | 'user' | 'assistant';
+    content: string | Array<{ type: 'text'; text: string }>;
+  }> = [];
+  if (system.trim()) messages.push({ role: 'system', content: system });
+  for (const turn of turns) {
+    messages.push({
+      role: turn.role === 'assistant' ? 'assistant' : 'user',
+      content: [{ type: 'text', text: turn.content }],
+    });
+  }
+  return messages;
+}
+
 export function chatPrompt(
   system: string,
   turns: Array<{ role: string; content: string }>,

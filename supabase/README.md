@@ -1,0 +1,57 @@
+# Supabase 云端账号与社交
+
+织境的主账号和社交使用 Supabase。访客模式仍然可用，但访客不能使用云端社交；未配置 Supabase 时，应用只能以访客模式使用本地功能。
+
+## 1. 环境变量
+
+在 `.env.local`（已被 git 忽略）中设置：
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+
+# 仅服务端使用，不要以 NEXT_PUBLIC_ 开头
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_...
+SUPABASE_JWKS_URL=https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json
+```
+
+浏览器端只会拿到 publishable key；secret key 不能进入客户端代码。
+
+## 2. 数据库迁移
+
+在 Supabase 控制台的 SQL Editor 中按顺序执行：
+
+1. `migrations/202612160001_cloud_social.sql`
+2. `migrations/202612160002_service_role_grants.sql`
+
+第一份迁移创建 `profiles`、`contacts`、`conversations`、
+`conversation_members`、`messages`，以及 RLS、Auth 触发器、RPC 和
+Realtime publication。第二份给服务端 `service_role` 补上表与函数的
+PostgreSQL 权限（RLS bypass 本身不等于表权限）。
+
+## 3. Auth 回跳地址
+
+在 Supabase 控制台 → Authentication → URL Configuration 中：
+
+- Site URL 设为应用地址（本机开发通常是 `http://localhost:3000`）。
+- Redirect URLs 加入 `http://localhost:3000/auth/callback`（部署后替换为正式域名）。
+
+注册时 Supabase 发送确认邮件；邮件链接回到 `/auth/callback`，完成会话后跳转到
+注册前所在页面。回调只接受站内相对路径。
+
+## 4. 页面与账号
+
+- 主登录/注册：所有页面的「登录 / 注册」入口，使用 Supabase Auth。
+- 访客模式：登录对话框里的「以访客身份继续」，数据只保存在当前浏览器。
+- `/studio/social`：唯一的社交页面，自动使用当前云端账号；访客会看到登录提示。
+- `/studio/social/cloud`：旧地址，自动跳转到 `/studio/social`。
+
+## 5. 数据边界
+
+- 社交数据（资料、联系人、会话、消息、公告）读写全部经过 Supabase Auth + RLS。
+- 新消息、会话和成员变化通过 Realtime Postgres Changes 订阅；Realtime 事件同样受 RLS 限制。
+- 作品、聊天记录、记忆、模型密钥和访客数据仍保存在浏览器 IndexedDB，不会自动上传到云端。
+- 升级到云端账号后，旧的本地非访客账号及其作品/对话/记忆会被清理；访客数据保留。
+- 本地社交已移除，浏览器内旧的联系人/会话/消息存储会在 IndexedDB 升级时删除。
+- `profiles.avatar_url` 目前用于保存压缩后的头像 data URL，后续可替换为 Supabase Storage 地址。

@@ -1,23 +1,42 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Check,
   ChevronDown,
+  Cpu,
   Download,
   Eye,
   EyeOff,
+  Gauge,
+  Info,
   KeyRound,
   Loader2,
+  Palette,
+  Pencil,
+  Pin,
+  ShieldCheck,
   Trash2,
   TriangleAlert,
+  Upload,
+  Wand2,
+  type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { ButtonLink } from '@/components/ui/button-link';
+import { SpotlightRing } from '@/components/ui/spotlight';
+import { Input, Select, Textarea } from '@/components/ui/field';
 import { Segmented, Switch } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { EnginePanel } from '@/components/studio/engine-panel';
+import { SchedulingCard } from '@/components/studio/scheduling-card';
+import { VaultPanel } from '@/components/studio/vault-panel';
+import { PalettePicker } from '@/components/palette/palette-picker';
+import { LocalModePanel, RuntimePanel } from '@/components/studio/runtime-panel';
+import { NetworkLedgerPanel } from '@/components/studio/network-ledger-panel';
+import { PwaInstallButton } from '@/components/pwa-install';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
@@ -25,15 +44,30 @@ import { PRESETS, hasKey, presetFor, type Channel, type Endpoint } from '@/lib/p
 import { requestEmbeddingChange } from '@/lib/embedding-gate';
 import { probeEndpoint } from '@/lib/api';
 import {
+  MEMORY_DEPTH_POLICY,
+  backfillDocumentCards,
   forget,
   forgetAll,
+  listDocuments,
   listMemories,
   readMemoryPrefs,
   setMemoryPrefs,
+  setMemoryPinned,
+  updateMemoryText,
+  type DocumentSummary,
   type MemoryDepth,
   type MemoryRecord,
 } from '@/lib/memory';
-import { STORES, all, clear } from '@/lib/db';
+import { STORES, clear } from '@/lib/db';
+import { consolidateMemory } from '@/lib/memory-consolidate';
+import {
+  downloadBackup,
+  inspectBackup,
+  restoreBackup,
+  type BackupMode,
+  type BackupSummary,
+} from '@/lib/backup';
+import { describeError } from '@/lib/errors';
 import { formatBytes } from '@/lib/engines';
 import { relativeTime } from '@/lib/projects';
 import { cn } from '@/lib/cn';
@@ -67,17 +101,71 @@ const KIND_LABEL: Record<string, string> = {
   story: '故事',
   note: '备注',
   doc: '资料',
+  card: '摘要',
 };
 
-const SECTION_LINKS: Array<{ id: string; label: string }> = [
-  { id: 'engine', label: '引擎' },
-  { id: 'models', label: '本地模型' },
-  { id: 'vault', label: '密钥保险箱' },
-  { id: 'scheduling', label: '调度策略' },
-  { id: 'endpoints', label: '其它端点' },
-  { id: 'memory', label: '记忆' },
-  { id: 'data', label: '本地数据' },
-  { id: 'about', label: '关于' },
+function memoryKindLabel(memory: MemoryRecord): string {
+  const source = memory.source;
+  if (source?.card) {
+    if (source.origin === 'project') return '项目卡';
+    if (source.origin === 'chat') return '会话卡';
+    if (source.origin === 'profile') return '画像';
+  }
+  return KIND_LABEL[memory.kind] ?? memory.kind;
+}
+
+const SETTINGS_GROUPS = [
+  {
+    title: '外观',
+    description: '色卡与整体配色',
+    icon: Palette,
+    items: [{ id: 'appearance', label: '色卡' }],
+  },
+  {
+    title: '本机模式',
+    description: '停用外部 AI 与云端社交',
+    icon: ShieldCheck,
+    items: [{ id: 'local-mode', label: '纯本机模式' }],
+  },
+  {
+    title: '模型与连接',
+    description: '引擎、本地模型、外部端点与调度',
+    icon: Cpu,
+    items: [
+      { id: 'engine', label: '引擎' },
+      { id: 'models', label: '本地模型' },
+      { id: 'endpoints', label: '外部端点' },
+      { id: 'scheduling', label: '调度策略' },
+    ],
+  },
+  {
+    title: '数据与隐私',
+    description: '密钥、记忆与浏览器本地数据',
+    icon: ShieldCheck,
+    items: [
+      { id: 'vault', label: '密钥保险箱' },
+      { id: 'memory', label: '记忆' },
+      { id: 'data', label: '本地数据' },
+    ],
+  },
+  {
+    title: '性能与诊断',
+    description: '运行时、缓存与外部请求',
+    icon: Gauge,
+    items: [
+      { id: 'performance', label: '本机性能' },
+      { id: 'network', label: '网络记录' },
+    ],
+  },
+  {
+    title: '系统',
+    description: '版本与能力边界',
+    icon: Info,
+    items: [
+      { id: 'install', label: '安装与分享' },
+      { id: 'about', label: '关于' },
+    ],
+  },
 ];
 
 export default function SettingsPage() {
@@ -92,8 +180,24 @@ export default function SettingsPage() {
   const [memoryEnabled, setMemoryEnabled] = useState(true);
   const [depth, setDepth] = useState<MemoryDepth>('mid');
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [backfilling, setBackfilling] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
+  const [editingMemoryText, setEditingMemoryText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const [wipeOpen, setWipeOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importMode, setImportMode] = useState<BackupMode>('merge');
+  const [importing, setImporting] = useState(false);
+  const [importPreview, setImportPreview] = useState<{
+    file: File;
+    summary: BackupSummary;
+  } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   // Collapsed by default: three four-field forms on one screen was the main
   // reason this page read as a wall of inputs.
   const [openChannel, setOpenChannel] = useState<Channel | null>(null);
@@ -112,9 +216,97 @@ export default function SettingsPage() {
   const reloadMemories = () => {
     if (!user) return;
     listMemories(user.id).then((rows) => setMemories(rows));
+    listDocuments(user.id).then((rows) => setDocuments(rows));
   };
 
   useEffect(reloadMemories, [user]);
+
+  const backfillCards = async () => {
+    if (!user || backfilling) return;
+    setBackfilling(true);
+    try {
+      const result = await backfillDocumentCards(user.id);
+      if (result.created > 0) toast(`已补齐 ${result.created} 张摘要卡`, 'success');
+      if (result.skipped > 0) toast(`${result.skipped} 篇资料需要先重建索引`, 'info');
+      if (result.failed > 0) toast(`${result.failed} 篇摘要卡生成失败`, 'error');
+      if (!result.created && !result.skipped && !result.failed) toast('摘要卡已齐全', 'info');
+      reloadMemories();
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setBackfilling(false);
+    }
+  };
+
+  const missingCards = documents.filter((doc) => doc.chunks > 1 && doc.cards === 0).length;
+  const pinnedCount = memories.filter((memory) => memory.pinned).length;
+
+  const startEdit = (memory: MemoryRecord) => {
+    if (memory.source) {
+      toast('资料片段和摘要卡来自来源内容，不能在记忆列表里直接编辑', 'info');
+      return;
+    }
+    setExpandedMemoryId(null);
+    setEditingMemoryId(memory.id);
+    setEditingMemoryText(memory.text);
+  };
+
+  const toggleMemory = (id: string) => {
+    setExpandedMemoryId((current) => (current === id ? null : id));
+  };
+
+  const cancelEdit = () => {
+    setEditingMemoryId(null);
+    setEditingMemoryText('');
+  };
+
+  const saveEdit = async () => {
+    if (!editingMemoryId || savingEdit) return;
+    setSavingEdit(true);
+    const updated = await updateMemoryText(editingMemoryId, editingMemoryText);
+    setSavingEdit(false);
+    if (!updated) {
+      toast('记忆更新失败：内容太短或当前嵌入方式不可用', 'error');
+      return;
+    }
+    cancelEdit();
+    toast('记忆已更新', 'success');
+    reloadMemories();
+  };
+
+  const organizeMemory = async () => {
+    if (!user || organizing) return;
+    setOrganizing(true);
+    try {
+      const result = await consolidateMemory(user.id);
+      const created =
+        result.documents.created +
+        result.projects.created +
+        result.chats.created +
+        result.profile.created;
+      const updated =
+        result.projects.updated + result.chats.updated + result.profile.updated;
+      const failed =
+        result.documents.failed +
+        result.projects.failed +
+        result.chats.failed +
+        result.profile.failed;
+      const parts: string[] = [];
+      if (created) parts.push(`新建 ${created} 张`);
+      if (updated) parts.push(`更新 ${updated} 张`);
+      if (result.documents.skipped) {
+        parts.push(`${result.documents.skipped} 篇资料待重建索引`);
+      }
+      if (result.profileCleared) parts.push('已移除空画像卡');
+      if (failed) parts.push(`${failed} 张失败`);
+      toast(parts.length ? `整理完成：${parts.join('，')}` : '记忆已是最新', failed ? 'error' : 'success');
+      reloadMemories();
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setOrganizing(false);
+    }
+  };
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return;
@@ -181,26 +373,59 @@ export default function SettingsPage() {
   };
 
   const exportAll = async () => {
-    const bundle: Record<string, unknown> = { exportedAt: new Date().toISOString() };
-    for (const name of Object.values(STORES)) {
-      bundle[name] = await all(name).catch(() => []);
+    try {
+      await downloadBackup();
+      toast('已导出本地备份', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
     }
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `loomscape-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast('已导出本地数据', 'success');
+  };
+
+  const prepareImport = async (file: File) => {
+    try {
+      const summary = inspectBackup(await file.text());
+      setImportPreview({ file, summary });
+    } catch (error) {
+      setImportPreview(null);
+      toast(describeError(error), 'error');
+    }
+  };
+
+  const closeImportDialog = () => {
+    if (importing) return;
+    setImportOpen(false);
+    setImportPreview(null);
+  };
+
+  const importFromFile = async () => {
+    if (!importPreview) return;
+    setImporting(true);
+    try {
+      await restoreBackup(await importPreview.file.text(), importMode);
+      toast('备份已恢复，正在刷新', 'success');
+      setImportOpen(false);
+      setImportPreview(null);
+      window.setTimeout(() => window.location.reload(), 500);
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const wipe = async () => {
     for (const name of Object.values(STORES)) {
       await clear(name).catch(() => {});
     }
+    // Workbench drafts live in localStorage (IndexedDB-backed image/story
+    // drafts are cleared with the prefs store above).
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith('loomscape:text-draft:') || key.startsWith('loomscape:image-draft:')) {
+        window.localStorage.removeItem(key);
+      }
+    }
     setWipeOpen(false);
-    logout();
+    await logout();
     toast('本地数据已清空', 'success');
     window.location.href = '/';
   };
@@ -214,38 +439,85 @@ export default function SettingsPage() {
       <WorkbenchHeader
         index="08"
         title="设置"
-        description="端点、密钥、记忆与本地模型都在这一页，只写入本机浏览器。"
+        description="外观、模型连接、数据与运行状态，按用途分组；所有设置只保存在这台设备。"
+        actions={
+          <ButtonLink href="/studio/settings/eval" variant="outline" size="sm">
+            <Gauge size={13} strokeWidth={1.7} />
+            模型评测
+          </ButtonLink>
+        }
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="设置分区" className="hidden xl:block xl:h-full">
-          <div className="sticky top-4 flex h-[calc(100dvh-12rem)] flex-col rounded-2xl border border-white/55 bg-white/45 p-2 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
-            <p className="flex h-11 shrink-0 items-center px-3 font-mono text-[9px] uppercase tracking-[0.26em] text-muted/45">
-              设置
-            </p>
-            {SECTION_LINKS.map((item, index) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => jump(item.id)}
-                className="flex min-h-0 flex-1 items-center gap-2.5 rounded-lg px-3 text-left text-[12.5px] text-muted transition-colors hover:bg-[rgb(var(--sunken))]/55 hover:text-ink"
-              >
-                <span className="font-mono text-[9px] text-muted/40">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                {item.label}
-              </button>
-            ))}
+          <div className="sticky top-4 flex flex-col gap-5 rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+            {SETTINGS_GROUPS.map((group) => {
+              const Icon = group.icon;
+              return (
+                <div key={group.title}>
+                  <p className="mb-1.5 flex items-center gap-2 px-2 text-meta font-medium tracking-wide text-muted/70">
+                    <Icon
+                      size={12}
+                      strokeWidth={1.7}
+                      className="text-[rgb(var(--copper))]/75"
+                    />
+                    {group.title}
+                  </p>
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => jump(item.id)}
+                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-small text-muted transition-colors hover:bg-[rgb(var(--sunken))]/55 hover:text-ink"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </nav>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-8">
+        <SettingsGroup
+          icon={Palette}
+          title="外观"
+          description="色卡与整体配色"
+        >
+          <Panel
+            id="appearance"
+            title="色卡"
+            hint="选择后立即更新首页与工作台的整体配色，并保存在这台设备。"
+            className="scroll-mt-6"
+          >
+            <PalettePicker />
+          </Panel>
+        </SettingsGroup>
+
+        <SettingsGroup
+          icon={ShieldCheck}
+          title="本机模式"
+          description="停用外部 AI 与云端社交"
+        >
+          <Panel id="local-mode" className="scroll-mt-6">
+            <LocalModePanel />
+          </Panel>
+        </SettingsGroup>
+
+        <SettingsGroup
+          icon={Cpu}
+          title="模型与连接"
+          description="引擎、本地模型、外部端点与调度"
+        >
         <EnginePanel />
 
         <Panel
           id="endpoints"
-          title="其它端点"
-          hint="嵌入、图像与语音通道；文本引擎在上方配置"
+          title="外部端点"
+          hint="嵌入、图像与语音通道；文本引擎在上方引擎区配置"
           className="scroll-mt-6"
         >
           <div className="divide-y divide-[rgb(var(--line))]/45">
@@ -264,11 +536,11 @@ export default function SettingsPage() {
                     aria-expanded={open}
                     className="flex w-full items-center gap-3 py-3 text-left"
                   >
-                    <span className="w-10 shrink-0 text-[13px] text-ink/90">{channel.title}</span>
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted/80">
+                    <span className="w-10 shrink-0 text-section text-ink/90">{channel.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-meta text-muted/80">
                       {channel.note}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted/80">
+                    <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted/80">
                       <span
                         className={cn(
                           'h-1.5 w-1.5 rounded-full',
@@ -287,11 +559,11 @@ export default function SettingsPage() {
                     <div className="pb-5 sm:pl-[52px]">
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
-                          <label className="mb-1.5 block text-[11.5px] text-muted">服务商</label>
+                          <label className="mb-1.5 block text-meta text-muted">服务商</label>
                           <Select
                             value={draft.preset}
                             onChange={(event) => applyPreset(channel.id, event.target.value)}
-                            className="h-9 text-[12.5px]"
+                            className="h-9 text-small"
                           >
                             {PRESETS[channel.id].map((item) => (
                               <option key={item.id} value={item.id}>
@@ -302,12 +574,12 @@ export default function SettingsPage() {
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block text-[11.5px] text-muted">模型</label>
+                          <label className="mb-1.5 block text-meta text-muted">模型</label>
                           <Input
                             value={draft.model}
                             onChange={(event) => update(channel.id, { model: event.target.value })}
                             placeholder={preset?.models[0] ?? 'model-id'}
-                            className="h-9 font-mono text-[12px]"
+                            className="h-9 font-mono text-small"
                             list={`models-${channel.id}`}
                             spellCheck={false}
                           />
@@ -319,15 +591,15 @@ export default function SettingsPage() {
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block text-[11.5px] text-muted">Base URL</label>
+                          <label className="mb-1.5 block text-meta text-muted">Base URL</label>
                           <Input
                             value={draft.baseUrl}
                             onChange={(event) => update(channel.id, { baseUrl: event.target.value })}
                             placeholder="https://api.example.com/v1"
-                            className="h-9 font-mono text-[12px]"
+                            className="h-9 font-mono text-small"
                             spellCheck={false}
                           />
-                          <p className="mt-1 text-[10.5px] leading-relaxed text-muted/70">
+                          <p className="mt-1 text-micro leading-relaxed text-muted/70">
                             只填到版本号为止，别带 {BASE_URL_SUFFIX[channel.id]} 这类路径。例：
                             <span className="font-mono"> {BASE_URL_EXAMPLES[channel.id]}</span>
                           </p>
@@ -368,14 +640,29 @@ export default function SettingsPage() {
             })}
           </div>
 
-          <p className="mt-4 text-[11px] leading-relaxed text-muted/70">
+          <p className="mt-4 text-meta leading-relaxed text-muted/70">
             密钥只写进本机 IndexedDB。请求经 /api/chat 转发时只存在于内存，不落盘、不写日志。
             每次转发都会校验目标地址，内网与回环地址会被拒绝。
           </p>
         </Panel>
 
+        <SchedulingCard />
+        </SettingsGroup>
+
+        <SettingsGroup
+          icon={ShieldCheck}
+          title="数据与隐私"
+          description="密钥、记忆与浏览器本地数据"
+        >
+        <VaultPanel />
+
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Panel id="memory" title="记忆" hint={`${memories.length} 条`} className="scroll-mt-6">
+          <Panel
+            id="memory"
+            title="记忆"
+            hint={`${memories.length} 条${pinnedCount > 0 ? ` · ${pinnedCount} 固定` : ''}`}
+            className="scroll-mt-6"
+          >
             <Switch
               checked={memoryEnabled}
               onChange={(next) => {
@@ -383,11 +670,11 @@ export default function SettingsPage() {
                 void setMemoryPrefs({ enabled: next });
               }}
               label="记录创作记忆"
-              description="把提纲、语气与作品摘要编码成本地向量，用于跨会话召回。"
+              description="把提纲、语气与作品摘要编码成本地向量，用于跨会话和长周期召回。"
             />
 
             <div className="mt-5">
-              <div className="mb-2 text-[12px] font-medium tracking-wide text-muted">召回范围</div>
+              <div className="mb-2 text-small font-medium tracking-wide text-muted">检索深度</div>
               <Segmented
                 size="sm"
                 value={depth}
@@ -395,45 +682,199 @@ export default function SettingsPage() {
                   setDepth(next);
                   void setMemoryPrefs({ depth: next });
                 }}
-                options={[
-                  { value: 'low', label: '近 10 条' },
-                  { value: 'mid', label: '近 30 条' },
-                  { value: 'high', label: '全部' },
-                ]}
+                options={(['low', 'mid', 'high'] as MemoryDepth[]).map((value) => ({
+                  value,
+                  label: MEMORY_DEPTH_POLICY[value].label,
+                }))}
               />
+              <p className="mt-2 text-micro leading-relaxed text-muted/65">
+                {MEMORY_DEPTH_POLICY[depth].description}。历史记忆都会保留，深度只影响召回片段数和注入上下文长度。
+              </p>
             </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <p className="max-w-[34ch] text-micro leading-relaxed text-muted/65">
+                整理项目卡、会话卡和长期画像，并补齐缺失的资料摘要卡。
+              </p>
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => void organizeMemory()}
+                disabled={organizing || backfilling}
+              >
+                {organizing ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />}
+                整理记忆
+              </Button>
+            </div>
+
+            {documents.length > 0 ? (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-[rgb(var(--sunken))]/45 px-2.5 py-2">
+                <span className="text-meta text-muted/75">
+                  资料 {documents.length} 篇 · 摘要卡{' '}
+                  {documents.reduce((sum, doc) => sum + doc.cards, 0)} 张
+                </span>
+                {missingCards > 0 ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void backfillCards()}
+                    disabled={backfilling}
+                  >
+                    {backfilling ? <Loader2 size={12} className="animate-spin" /> : null}
+                    补齐摘要卡（{missingCards}）
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="mt-5 max-h-[220px] space-y-2 overflow-y-auto pr-1">
               {memories.length === 0 ? (
-                <p className="text-[12px] text-muted/75">还没有记忆片段。</p>
+                <p className="text-small text-muted/75">还没有记忆片段。</p>
               ) : (
-                memories.map((memory) => (
-                  <div
-                    key={memory.id}
-                    className="group flex items-start gap-2.5 rounded-lg px-2.5 py-2 shadow-[var(--shadow-inset-sm)]"
-                  >
-                    <span className="mt-[2px] shrink-0 font-mono text-[9.5px] uppercase tracking-wide text-[rgb(var(--copper))]/85">
-                      {KIND_LABEL[memory.kind] ?? memory.kind}
-                    </span>
-                    <p className="line-clamp-2 flex-1 text-[12px] leading-relaxed text-ink/80">
-                      {memory.text}
-                    </p>
-                    <span className="shrink-0 font-mono text-[9.5px] text-muted/60">
-                      {relativeTime(memory.createdAt)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await forget(memory.id);
-                        reloadMemories();
-                      }}
-                      aria-label="删除记忆"
-                      className="shrink-0 text-muted/40 opacity-0 transition-opacity hover:text-[#a24a3f] group-hover:opacity-100"
+                memories.map((memory) =>
+                  editingMemoryId === memory.id ? (
+                    <div
+                      key={memory.id}
+                      className="rounded-lg px-2.5 py-2 shadow-[var(--shadow-inset-sm)]"
                     >
-                      <Trash2 size={11} />
-                    </button>
-                  </div>
-                ))
+                      <Textarea
+                        value={editingMemoryText}
+                        onChange={(event) => setEditingMemoryText(event.target.value)}
+                        rows={3}
+                        autoFocus
+                        aria-label="编辑记忆内容"
+                        className="min-h-[72px] text-small"
+                      />
+                      <div className="mt-2 flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={cancelEdit}>
+                          取消
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => void saveEdit()}
+                          disabled={savingEdit}
+                        >
+                          {savingEdit ? <Loader2 size={12} className="animate-spin" /> : null}
+                          保存
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      key={memory.id}
+                      data-spotlight=""
+                      className={cn(
+                        'rounded-lg shadow-[var(--shadow-inset-sm)]',
+                        memory.pinned && 'bg-[rgb(var(--copper)/0.08)]',
+                      )}
+                    >
+                      <div className="flex items-start gap-2.5 px-2.5 py-2">
+                        <span className="mt-[2px] shrink-0 text-micro text-[rgb(var(--copper))]/85">
+                          {memoryKindLabel(memory)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-expanded={expandedMemoryId === memory.id}
+                          aria-controls={`memory-detail-${memory.id}`}
+                          onClick={() => toggleMemory(memory.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <span className="line-clamp-2 block text-small leading-relaxed text-ink/80">
+                            {memory.text}
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1 text-micro text-muted/45 transition-colors hover:text-muted">
+                            <ChevronDown
+                              size={10}
+                              className={cn(
+                                'transition-transform',
+                                expandedMemoryId === memory.id && 'rotate-180',
+                              )}
+                            />
+                            {expandedMemoryId === memory.id ? '收起' : '详情'}
+                          </span>
+                        </button>
+                        <span className="shrink-0 text-micro text-muted/60">
+                          {relativeTime(memory.createdAt)}
+                        </span>
+                        {!memory.source ? (
+                          <button
+                            type="button"
+                            aria-label="编辑记忆"
+                            onClick={() => startEdit(memory)}
+                            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted/50 transition-colors hover:bg-[rgb(var(--sunken))] hover:text-ink"
+                          >
+                            <Pencil size={11} />
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          aria-label={memory.pinned ? '取消固定记忆' : '固定记忆'}
+                          aria-pressed={Boolean(memory.pinned)}
+                          onClick={async () => {
+                            await setMemoryPinned(memory.id, !memory.pinned);
+                            reloadMemories();
+                          }}
+                          className={cn(
+                            'grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors',
+                            memory.pinned
+                              ? 'text-[rgb(var(--copper))] hover:bg-[rgb(var(--sunken))]'
+                              : 'text-muted/50 hover:bg-[rgb(var(--sunken))] hover:text-ink',
+                          )}
+                        >
+                          <Pin size={12} fill={memory.pinned ? 'currentColor' : 'none'} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await forget(memory.id);
+                            if (expandedMemoryId === memory.id) setExpandedMemoryId(null);
+                            reloadMemories();
+                          }}
+                          aria-label="删除记忆"
+                          className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted/50 transition-colors hover:bg-[rgb(var(--sunken))] hover:text-[#a24a3f]"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+
+                      <AnimatePresence initial={false}>
+                        {expandedMemoryId === memory.id ? (
+                          <motion.div
+                            key="details"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={
+                              reduceMotion
+                                ? { duration: 0 }
+                                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+                            }
+                            className="overflow-hidden"
+                          >
+                            <div
+                              id={`memory-detail-${memory.id}`}
+                              className="border-t border-[rgb(var(--line))]/50 px-2.5 pb-2.5 pt-2"
+                            >
+                              <p className="whitespace-pre-wrap break-words text-small leading-relaxed text-ink/80">
+                                {memory.text}
+                              </p>
+                              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-micro text-muted/60">
+                                <span>{memoryKindLabel(memory)}</span>
+                                {memory.source?.docTitle ? (
+                                  <span>《{memory.source.docTitle}》</span>
+                                ) : null}
+                                {memory.pinned ? <span>已固定</span> : null}
+                                <span>{new Date(memory.createdAt).toLocaleString('zh-CN')}</span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        ) : null}
+                      </AnimatePresence>
+                      <SpotlightRing />
+                    </div>
+                  ),
+                )
               )}
             </div>
 
@@ -441,22 +882,23 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={async () => {
+                  if (!window.confirm('清空全部创作记忆？此操作不可撤销。')) return;
                   if (user) await forgetAll(user.id);
                   reloadMemories();
                   toast('记忆已清空', 'success');
                 }}
-                className="mt-3 text-[11px] text-muted transition-colors hover:text-[#a24a3f]"
+                className="mt-3 text-meta text-muted transition-colors hover:text-[#a24a3f]"
               >
                 清空全部记忆
               </button>
             ) : null}
           </Panel>
 
-          <Panel id="data" title="本地数据" hint="浏览器 IndexedDB" className="scroll-mt-6">
+          <Panel id="data" title="本地数据" hint="备份、恢复与空间清理" className="scroll-mt-6">
             <div className="space-y-3">
               <div className="flex items-baseline justify-between">
-                <span className="text-[11.5px] text-muted">已用空间</span>
-                <span className="font-mono text-[11px] text-ink/75">
+                <span className="text-meta text-muted">已用空间</span>
+                <span className="font-mono text-meta text-ink/75">
                   {usage ? `${formatBytes(usage.used)} / ${formatBytes(usage.quota)}` : '读取中'}
                 </span>
               </div>
@@ -468,8 +910,8 @@ export default function SettingsPage() {
                   }}
                 />
               </div>
-              <p className="text-[10.5px] leading-relaxed text-muted/65">
-                作品、记忆、账户与端点配置都在这块空间里。清理浏览器数据会一并删除，建议先导出备份。
+              <p className="text-micro leading-relaxed text-muted/65">
+                作品、记忆、访客身份与端点配置都在这块空间里。清理浏览器数据会一并删除，建议先导出备份。
               </p>
             </div>
 
@@ -481,53 +923,238 @@ export default function SettingsPage() {
               <Button
                 variant="soft"
                 size="sm"
-                onClick={() => setWipeOpen(true)}
-                className="text-[#8c3b32]"
+                onClick={() => {
+                  setImportPreview(null);
+                  setImportOpen(true);
+                }}
               >
-                <Trash2 size={12} />
-                清空数据
+                <Upload size={12} />
+                导入备份
               </Button>
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setWipeOpen(true)}
+              className="mt-2 w-full text-[#8c3b32]"
+            >
+              <Trash2 size={12} />
+              清空数据
+            </Button>
 
             <div className="mt-5 rounded-lg px-3 py-2.5 shadow-[var(--shadow-inset-sm)]">
-              <div className="flex items-center gap-2 text-[11px] text-muted">
+              <div className="flex items-center gap-2 text-meta text-muted">
                 <KeyRound size={12} />
                 账户：
-                <span className="font-mono text-[10.5px] text-ink/70">
+                <span className="font-mono text-micro text-ink/70">
                   {user?.guest ? '访客（临时）' : user?.email || '未登录'}
                 </span>
               </div>
             </div>
           </Panel>
         </div>
+        </SettingsGroup>
 
+        <SettingsGroup
+          icon={Gauge}
+          title="性能与诊断"
+          description="运行时、缓存与外部请求"
+        >
+          <Panel
+            id="performance"
+            title="本机性能"
+            hint="浏览器内推理、模型缓存与存储的实时状态"
+            className="scroll-mt-6"
+          >
+            <RuntimePanel />
+          </Panel>
+          <Panel
+            id="network"
+            title="网络记录"
+            hint="本机 HTTP 请求的域名、路径与状态"
+            className="scroll-mt-6"
+          >
+            <NetworkLedgerPanel />
+          </Panel>
+        </SettingsGroup>
+
+        <SettingsGroup
+          icon={Info}
+          title="系统"
+          description="版本与能力边界"
+        >
+        <Panel
+          id="install"
+          title="安装与分享"
+          hint="PWA · 离线启动 · 系统分享目标"
+          className="scroll-mt-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="max-w-[54ch] text-meta leading-relaxed text-muted/75">
+              安装后可以从桌面离线打开工作台；系统分享面板分享的文字或链接会直接进入文本创作。
+            </p>
+            <PwaInstallButton />
+          </div>
+        </Panel>
         <Panel
           id="about"
           title="关于"
           hint={`v${process.env.NEXT_PUBLIC_APP_VERSION ?? '0.3'} · 本地优先`}
           className="scroll-mt-6"
         >
-          <div className="grid grid-cols-1 gap-4 text-[11.5px] leading-relaxed text-muted md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 text-meta leading-relaxed text-muted md:grid-cols-2">
             <p>
               <span className="text-ink/85">已有</span>：文本流式起草、图像生成与程序化兜底、
-              录音转写、时间线裁切、分镜编排、本地账户与记忆检索。
+              录音转写、时间线裁切、分镜编排、云端账号、社交同步、记忆检索、本机时间线、
+              版本历史、备份导入与纯本机模式。
             </p>
             <p>
-              <span className="text-ink/85">尚未</span>：服务端成片渲染、跨设备同步、云端协作房间。
-              实时链路目前只覆盖同一设备。
+              <span className="text-ink/85">尚未</span>：作品、文件与密钥的跨设备同步，服务端成片渲染与公开协作房间。
             </p>
           </div>
         </Panel>
+        </SettingsGroup>
         </div>
       </div>
+
+      <Dialog
+        open={importOpen}
+        onClose={closeImportDialog}
+        title="导入本地备份"
+        description="先选择文件预览内容，再决定合并或替换。账号密码和云端社交数据不在备份里。"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ['merge', '合并导入', '保留现有数据；同一条记录会被备份覆盖。'],
+                ['replace', '替换导入', '先清空本机数据，再完整恢复备份。'],
+              ] as const
+            ).map(([mode, label, hint]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={importMode === mode}
+                disabled={importing}
+                onClick={() => setImportMode(mode)}
+                className={cn(
+                  'rounded-control border px-3 py-2.5 text-left transition-colors',
+                  importMode === mode
+                    ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent))]/10'
+                    : 'border-[rgb(var(--line))]/70 hover:bg-[rgb(var(--sunken))]/40',
+                )}
+              >
+                <span className="block text-small font-medium text-ink">{label}</span>
+                <span className="mt-1 block text-micro leading-relaxed text-muted/70">{hint}</span>
+              </button>
+            ))}
+          </div>
+
+          {importPreview ? (
+            <div className="rounded-control border border-white/55 bg-white/30 px-4 py-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-small font-medium text-ink">
+                    {importPreview.file.name}
+                  </p>
+                  <p className="mt-0.5 text-meta text-muted/65">
+                    {formatBytes(importPreview.file.size)} · 导出时间{' '}
+                    {new Date(importPreview.summary.exportedAt).toLocaleString('zh-CN', {
+                      year: 'numeric',
+                      month: '2-digit',
+                      day: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => importInputRef.current?.click()}
+                  className="text-meta text-[rgb(var(--accent))] hover:underline disabled:opacity-45"
+                >
+                  重新选择
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  ['作品', importPreview.summary.projects],
+                  ['对话', importPreview.summary.chats],
+                  ['素材', importPreview.summary.assets],
+                  ['记忆', importPreview.summary.memories],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg border border-white/45 bg-white/25 px-2.5 py-2">
+                    <div className="text-large font-medium text-ink">{value}</div>
+                    <div className="mt-0.5 text-micro text-muted/65">{label}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-micro leading-relaxed text-muted/65">
+                历史版本 {importPreview.summary.versions} 个 · 外部端点 {importPreview.summary.providers} 个 ·
+                本机身份 {importPreview.summary.account} 个
+              </p>
+            </div>
+          ) : null}
+
+          <div className="flex items-start gap-3 rounded-lg bg-[#f3e2df] px-3.5 py-3 text-meta leading-relaxed text-[#8c3b32]">
+            <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+            {importMode === 'replace'
+              ? '替换模式会清空当前浏览器里的全部本地数据；建议先导出当前备份。导入完成后页面会刷新。'
+              : '合并模式不会清空现有数据；同 ID 的记录将与备份合并。导入完成后页面会刷新。'}
+          </div>
+
+          <div className="mt-5 flex gap-2">
+            <Button
+              variant="ghost"
+              size="md"
+              className="flex-1"
+              disabled={importing}
+              onClick={closeImportDialog}
+            >
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              className="flex-1"
+              disabled={importing}
+              onClick={() => {
+                if (importPreview) void importFromFile();
+                else importInputRef.current?.click();
+              }}
+            >
+              {importPreview ? <Check size={13} /> : <Upload size={13} />}
+              {importing
+                ? '正在恢复…'
+                : importPreview
+                  ? importMode === 'replace'
+                    ? '确认替换导入'
+                    : '确认合并导入'
+                  : '选择备份文件'}
+            </Button>
+          </div>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void prepareImport(file);
+            }}
+          />
+        </div>
+      </Dialog>
 
       <Dialog
         open={wipeOpen}
         onClose={() => setWipeOpen(false)}
         title="清空本地数据"
-        description="这一步会删除账户、作品、记忆与端点配置，无法撤销。"
+        description="这一步会删除本地作品、未保存草稿、记忆、访客记录与端点配置，无法撤销；不会删除云端账号与社交数据。"
       >
-        <div className="flex items-start gap-3 rounded-lg bg-[#f3e2df] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#8c3b32]">
+        <div className="flex items-start gap-3 rounded-lg bg-[#f3e2df] px-3.5 py-3 text-meta leading-relaxed text-[#8c3b32]">
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />
           如果还没有导出备份，建议先返回上一页点「导出备份」。
         </div>
@@ -550,18 +1177,44 @@ export default function SettingsPage() {
   );
 }
 
+function SettingsGroup({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-4">
+      <header className="flex items-center gap-2.5 px-1">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[rgb(var(--line))]/70 bg-white/40 text-[rgb(var(--copper))] shadow-[var(--shadow-inset-sm)]">
+          <Icon size={12} strokeWidth={1.8} />
+        </span>
+        <h2 className="text-section font-medium tracking-wide text-ink/85">{title}</h2>
+        <span className="hidden text-meta text-muted/65 sm:inline">{description}</span>
+        <span className="h-px min-w-4 flex-1 bg-[rgb(var(--line))]/50" />
+      </header>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
 function SecretInput({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const [visible, setVisible] = useState(false);
   return (
     <div>
-      <label className="mb-1.5 block text-[11.5px] text-muted">API Key</label>
+      <label className="mb-1.5 block text-meta text-muted">API Key</label>
       <div className="relative">
         <Input
           type={visible ? 'text' : 'password'}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder="sk-..."
-          className="h-9 pr-9 font-mono text-[11px]"
+          className="h-9 pr-9 font-mono text-meta"
           spellCheck={false}
           autoComplete="off"
         />

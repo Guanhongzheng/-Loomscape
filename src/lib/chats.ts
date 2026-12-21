@@ -1,8 +1,8 @@
 'use client';
 
-import { STORES, all, get, put, remove } from './db';
+import { STORES, all, byIndex, get, putMany, remove } from './db';
 import { opaqueId } from './id';
-import type { RecallHit } from './memory';
+import { forgetCardsForSource, type RecallHit } from './memory';
 
 /** Same set the workbench renders; kept here so stored and live turns agree. */
 export type ChatMode = 'cloud' | 'local' | 'retrieval' | 'calc';
@@ -33,6 +33,12 @@ export type ChatSummary = {
   turns: number;
 };
 
+export type ChatSummaryRecord = ChatSummary & {
+  owner: string;
+  /** Total turns, including user-only sessions; `turns` remains the AI answer count. */
+  totalTurns: number;
+};
+
 /**
  * A transcript is rewritten whole on every save (it is a few hundred KB at
  * most), and only the tail is kept: an unbounded session would eventually make
@@ -52,17 +58,43 @@ export function deriveTitle(turns: ChatTurn[]): string {
   return flat.length > 22 ? `${flat.slice(0, 22)}…` : flat;
 }
 
+export function chatSummaryOf(session: ChatSession): ChatSummaryRecord {
+  return {
+    id: session.id,
+    owner: session.owner,
+    title: session.title,
+    updatedAt: session.updatedAt,
+    turns: session.turns.filter((turn) => turn.role === 'assistant').length,
+    totalTurns: session.turns.length,
+  };
+}
+
 export async function listChats(owner: string): Promise<ChatSummary[]> {
   try {
+    const rows = await byIndex<ChatSummaryRecord>(STORES.chatSummaries, 'owner', owner);
+    if (rows.length > 0) {
+      return rows
+        .filter((row) => (row.totalTurns ?? row.turns) > 0)
+        .map(({ id, title, updatedAt, turns }) => ({ id, title, updatedAt, turns }))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+  } catch {
+    // fall through to the legacy read
+  }
+  try {
     const rows = await all<ChatSession>(STORES.chats);
-    return rows
-      .filter((row) => row.owner === owner && row.turns.length > 0)
-      .map((row) => ({
-        id: row.id,
-        title: row.title,
-        updatedAt: row.updatedAt,
-        turns: row.turns.filter((turn) => turn.role === 'assistant').length,
-      }))
+    const mine = rows.filter((row) => row.owner === owner);
+    if (mine.length > 0) {
+      await putMany(
+        mine.map((row) => ({ store: STORES.chatSummaries, value: chatSummaryOf(row) })),
+      );
+    }
+    return mine
+      .filter((row) => row.turns.length > 0)
+      .map((row) => {
+        const { id, title, updatedAt, turns } = chatSummaryOf(row);
+        return { id, title, updatedAt, turns };
+      })
       .sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
@@ -103,10 +135,20 @@ export async function saveChat(input: {
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   };
-  await put(STORES.chats, session);
+  await putMany([
+    { store: STORES.chats, value: session },
+    { store: STORES.chatSummaries, value: chatSummaryOf(session) },
+  ]);
   return session;
 }
 
 export async function deleteChat(id: string): Promise<void> {
-  await remove(STORES.chats, id);
+  const session = await loadChat(id);
+  await Promise.all([
+    remove(STORES.chats, id).catch(() => undefined),
+    remove(STORES.chatSummaries, id).catch(() => undefined),
+  ]);
+  if (session) {
+    await forgetCardsForSource(session.owner, `chat:${id}`).catch(() => undefined);
+  }
 }

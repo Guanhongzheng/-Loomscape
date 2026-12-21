@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { INDEX_TRUST_MS, dropEntry, resetCacheConnection, saveEntry } from '@/lib/model-cache';
+import { findModel } from '@/lib/engines';
 import { removeModel, scanModelCache } from '@/lib/local-runtime';
 import { hasWeights, isModelCached } from '@/lib/cache-status';
 
@@ -104,6 +105,22 @@ describe('sharded weights', () => {
 });
 
 describe('scanModelCache', () => {
+  it('waits for every component of a conditional model', async () => {
+    const model = findModel('qwen3.5-0.8b')!;
+    const files = model.weightFiles!.q4f16!;
+    const atQwen = (file: string) =>
+      `https://modelscope.cn/models/${model.repo}/resolve/master/onnx/${file}`;
+    await dropEntry(model.id);
+
+    fakeCache(Object.fromEntries(files.slice(0, -1).map((file) => [atQwen(file), 1000])));
+    let rows = await scanModelCache([model]);
+    expect(rows[model.id].q4f16).toBe(false);
+
+    fakeCache(Object.fromEntries(files.map((file) => [atQwen(file), 1000])));
+    rows = await scanModelCache([model]);
+    expect(rows[model.id].q4f16).toBe(true);
+  });
+
   it('measures a cold cache and writes the index', async () => {
     const cache = fakeCache({
       [at('config.json')]: 900,

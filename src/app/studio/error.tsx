@@ -23,26 +23,26 @@ export default function StudioError({
 
   return (
     <div className="grid h-full place-items-center px-6 py-16">
-      <div className="w-[min(92vw,420px)] rounded-2xl border border-white/60 bg-white/70 p-6 text-center backdrop-blur-xl">
-        <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-muted/70">
+      <div className="w-[min(92vw,420px)] rounded-card border border-white/60 bg-white/70 p-6 text-center backdrop-blur-xl">
+        <p className="font-mono text-micro uppercase tracking-[0.24em] text-muted/70">
           page error
         </p>
-        <h2 className="mt-3 text-[18px] font-semibold text-ink">这页没加载出来</h2>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+        <h2 className="mt-3 text-title font-semibold text-ink">这页没加载出来</h2>
+        <p className="mt-2 text-small leading-relaxed text-muted">
           {error.message ? error.message.slice(0, 120) : '页面渲染时出了点问题。'}
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#232b45] px-4 text-[12px] text-white"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#232b45] px-4 text-small text-white"
           >
             <RotateCcw size={13} />
             重试
           </button>
           <Link
             href="/studio"
-            className="inline-flex h-9 items-center rounded-full border border-black/10 px-4 text-[12px] text-muted transition-colors hover:text-ink"
+            className="inline-flex h-9 items-center rounded-full border border-black/10 px-4 text-small text-muted transition-colors hover:text-ink"
           >
             回到总览
           </Link>

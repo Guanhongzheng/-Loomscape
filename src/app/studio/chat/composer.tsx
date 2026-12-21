@@ -54,7 +54,7 @@ export function Composer({
             {attachments.map((item, index) => (
               <span
                 key={`${item.name}-${index}`}
-                className="relative h-16 w-16 overflow-hidden rounded-xl border border-white/70 bg-white/50"
+                className="relative h-16 w-16 overflow-hidden rounded-control border border-white/70 bg-white/50"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={item.url} alt={item.name} className="h-full w-full object-cover" />
@@ -62,7 +62,7 @@ export function Composer({
                   type="button"
                   onClick={() => onRemoveAttachment?.(index)}
                   aria-label={`移除 ${item.name}`}
-                  className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-[rgb(var(--ink))]/70 text-white transition-colors hover:bg-[rgb(var(--ink))]"
+                  className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/70"
                 >
                   <X size={11} />
                 </button>
@@ -92,7 +92,7 @@ export function Composer({
                 disabled={!visionReady}
                 title={visionReady ? '添加参考图（最多 4 张）' : '先去设置里填写视觉模型'}
                 aria-label="添加图片"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/60 bg-white/45 text-muted transition-colors hover:bg-white/70 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-control border border-white/60 bg-white/45 text-muted transition-colors hover:bg-white/70 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Paperclip size={16} strokeWidth={1.8} />
               </button>
@@ -109,10 +109,16 @@ export function Composer({
               }
             }}
             placeholder="回车发送，Shift + 回车换行"
-            className="min-h-[46px] resize-none text-[13.5px]"
+            className="min-h-[46px] resize-none text-body"
           />
           {busy ? (
-            <Button variant="inset" size="sm" onClick={onStop} className="h-11 w-11 shrink-0 p-0">
+            <Button
+              variant="inset"
+              size="sm"
+              onClick={onStop}
+              className="h-11 w-11 shrink-0 p-0"
+              aria-label="停止生成"
+            >
               <Square size={14} />
             </Button>
           ) : (
@@ -128,8 +134,8 @@ export function Composer({
             </Button>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted/85">
-          <span className="font-mono uppercase tracking-[0.14em] text-muted/65">引擎</span>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted/85">
+          <span className="text-muted/70">当前模型</span>
           <span>{engineLabel}</span>
           <Link
             href={vaultLocked ? '/studio/settings#vault' : '/studio/settings'}
@@ -143,13 +149,13 @@ export function Composer({
         {vaultLocked ? (
           <p
             data-vault-locked="true"
-            className="mt-1.5 text-[11px] leading-relaxed text-[#8c3b32]/85"
+            className="mt-1.5 text-meta leading-relaxed text-[#8c3b32]/85"
           >
             密钥保险箱已锁定，云端对话暂不可用；解锁后恢复。
           </p>
         ) : null}
         {localMode ? (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-muted/75">
+          <p className="mt-1.5 text-meta leading-relaxed text-muted/75">
             端侧模型：短问答与摘要可用，纯算式交给本地计算器；长文改写、多步推理建议换云端。
             端侧模型不支持图像输入与工具调用。
           </p>

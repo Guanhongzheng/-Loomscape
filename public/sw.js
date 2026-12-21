@@ -47,6 +47,9 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname === '/icon.svg' ||
+    url.pathname === '/icon-192.png' ||
+    url.pathname === '/icon-512.png' ||
+    url.pathname === '/image-worker.js' ||
     url.pathname === '/manifest.webmanifest'
   ) {
     event.respondWith(cacheFirst(request));

@@ -17,11 +17,13 @@ import {
   exceedsWeightLimit,
   findModel,
   fitsTogether,
+  formatBytes,
   normalisePrefs,
   poolPeakMB,
   roomFor,
   sessionPeakMB,
   sizeFor,
+  sourceFor,
   splitOf,
   useModelRuntime,
   usedPools,
@@ -42,14 +44,43 @@ describe('local catalogue', () => {
 
   it('quotes real weight sizes, never a fp32 graph', () => {
     for (const model of ALL_LOCAL_MODELS) {
+      // Some repos publish only 4-bit/int8; at least one WebGPU precision has
+      // to exist or the download button would have nothing to fetch.
+      expect(model.sizesMB.fp16 > 0 || model.sizesMB.q4f16 > 0).toBe(true);
       if (model.sizesMB.q8 === 0) {
         // Some repos publish no int8 file at all; those must not offer WASM.
         expect(canRun(model, 'wasm')).toBe(false);
         continue;
       }
-      // fp16 must not be smaller than int8; that would be the fp32 figure.
-      expect(model.sizesMB.fp16).toBeGreaterThanOrEqual(model.sizesMB.q8);
+      if (model.sizesMB.fp16 > 0) {
+        // fp16 must not be smaller than int8; that would be the fp32 figure.
+        expect(model.sizesMB.fp16).toBeGreaterThanOrEqual(model.sizesMB.q8);
+      }
     }
+  });
+
+  it('keeps the Qwen3-Embedding metadata the retrieval path needs', () => {
+    const model = findModel('qwen3-embedding-0.6b');
+    expect(model?.task).toBe('embedding');
+    expect(model?.dims).toBe(1024);
+    expect(model?.pooling).toBe('last_token');
+    expect(model?.queryPrefix).toContain('retrieve relevant passages');
+  });
+
+  it('keeps explicit component counts aligned with the catalogue', () => {
+    for (const model of ALL_LOCAL_MODELS) {
+      for (const dtype of ['q8', 'fp16', 'q4f16'] as const) {
+        const listed = model.weightFiles?.[dtype];
+        if (!listed) continue;
+        expect(listed).toHaveLength(model.weightSplit?.[dtype]?.files ?? 0);
+      }
+    }
+  });
+
+  it('can pin a model to the host that actually carries its files', () => {
+    expect(sourceFor(findModel('qwen3-1.7b')!, 'modelscope')).toBe('huggingface');
+    expect(sourceFor(findModel('qwen3-0.6b')!, 'modelscope')).toBe('modelscope');
+    expect(sourceFor(findModel('qwen3-0.6b')!, 'huggingface')).toBe('huggingface');
   });
 
   it('retires the repos it stopped listing, so their weights stay removable', () => {
@@ -152,6 +183,42 @@ describe('backend requirements', () => {
     // 2.24GB × 1.15 + 128 + base still leaves room for an embedder beside it.
     expect(roomFor([], llama, 'webgpu', 'q4f16')).toBe(true);
   });
+
+  it('falls back to 4-bit when the repo publishes no fp16 pair', () => {
+    const mid = findModel('qwen3-1.7b')!;
+    expect(mid.sizesMB.fp16).toBe(0);
+    expect(dtypeFor(mid, 'webgpu')).toBe('q4f16');
+    expect(sizeFor(mid, 'webgpu')).toBe(mid.sizesMB.q4f16);
+    expect(dtypeFor(mid, 'webgpu', 'q4f16')).toBe('q4f16');
+    // The external-data copy exists because the 1.4GB single-file graph aborts;
+    // int8 on the WASM heap would still be too heavy for the scheduling budget.
+    expect(canRun(mid, 'wasm')).toBe(false);
+  });
+
+  it('keeps the Qwen3.5 conditional class and its component files explicit', () => {
+    const qwen = findModel('qwen3.5-0.8b')!;
+    expect(qwen.conditionalClass).toBe('Qwen3_5ForConditionalGeneration');
+    expect(qwen.weightFiles?.q4f16).toHaveLength(6);
+    expect(qwen.weightFiles?.q4f16).toContain('vision_encoder_q4f16.onnx_data');
+    expect(qwen.weightSplit?.q4f16?.files).toBe(6);
+    expect(canRun(qwen, 'wasm')).toBe(false);
+    expect(dtypeFor(qwen, 'webgpu', 'q4f16')).toBe('q4f16');
+    expect(fitsTogether([qwen], 'webgpu', 'q4f16')).toBe(true);
+  });
+
+  it('adds Gemma 4 E2B as a high-memory conditional text model', () => {
+    const gemma = findModel('gemma-4-e2b')!;
+    expect(gemma.conditionalClass).toBe('Gemma4ForConditionalGeneration');
+    expect(gemma.weightFiles?.q4f16).toHaveLength(8);
+    expect(gemma.weightFiles?.q4f16).toContain('audio_encoder_q4f16.onnx_data');
+    expect(gemma.sizesMB.q4f16).toBe(3225);
+    expect(canRun(gemma, 'wasm')).toBe(false);
+    // fp16 has a 4.48GB shard and can never load; the WebGPU path must resolve
+    // directly to the 4-bit component set instead of downloading fp16 first.
+    expect(dtypeFor(gemma, 'webgpu')).toBe('q4f16');
+    expect(sizeFor(gemma, 'webgpu')).toBe(gemma.sizesMB.q4f16);
+    expect(fitsTogether([gemma], 'webgpu', 'q4f16')).toBe(true);
+  });
 });
 
 describe('weight ceiling', () => {
@@ -208,6 +275,12 @@ describe('memory budget', () => {
   it('fits a decoder and an embedder in the wasm heap', () => {
     expect(fitsTogether([text, small], 'wasm')).toBe(true);
     expect(fitsTogether([text, base], 'wasm')).toBe(true);
+  });
+
+  it('fits the Qwen3 embedder in both pools before offering it', () => {
+    const qwen = findModel('qwen3-embedding-0.6b')!;
+    expect(fitsTogether([qwen], 'wasm')).toBe(true);
+    expect(fitsTogether([qwen], 'webgpu')).toBe(true);
   });
 
   it('refuses the wasm pair that would blow the 4GB ceiling', () => {
@@ -306,5 +379,13 @@ describe('runtime store', () => {
     store.setResident(resident('bge-base-zh', 'embedding', 294));
     store.dropResident('bge-base-zh');
     expect(useModelRuntime.getState().residents.map((row) => row.modelId)).toEqual(['qwen3-0.6b']);
+  });
+});
+
+describe('formatBytes', () => {
+  it('keeps small files visible instead of rounding them to 0 KB', () => {
+    expect(formatBytes(320)).toBe('320 B');
+    expect(formatBytes(1536)).toBe('2 KB');
+    expect(formatBytes(0)).toBe('—');
   });
 });

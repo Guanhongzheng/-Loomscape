@@ -6,10 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/controls';
 import { Panel } from '@/components/studio/workbench';
-import { SchedulingCard } from '@/components/studio/scheduling-card';
 import { ModelGroup } from '@/components/studio/model-list';
 import { CloudEndpointForm } from '@/components/studio/cloud-endpoint-form';
-import { VaultPanel } from '@/components/studio/vault-panel';
 import { residentCap, threadCap } from '@/lib/scheduling';
 import { toast } from '@/components/ui/toast';
 import {
@@ -437,7 +435,7 @@ export function EnginePanel() {
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="w-8 shrink-0 text-[11.5px] text-muted">文本</span>
+            <span className="w-8 shrink-0 text-meta text-muted">文本</span>
             <Segmented
               size="sm"
               value={prefs.textMode}
@@ -447,7 +445,7 @@ export function EnginePanel() {
                 { value: 'local', label: '本地模型' },
               ]}
             />
-            <span className="ml-auto flex items-center gap-2 text-[11.5px] text-muted/75">
+            <span className="ml-auto flex items-center gap-2 text-meta text-muted/75">
               {textStatus}
               {prefs.textMode === 'local' && !textReady ? (
                 <a href="#models" className="text-[rgb(var(--copper))] hover:underline">
@@ -471,7 +469,7 @@ export function EnginePanel() {
           <div className="h-px bg-[rgb(var(--line))]/45" />
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="w-8 shrink-0 text-[11.5px] text-muted">嵌入</span>
+            <span className="w-8 shrink-0 text-meta text-muted">嵌入</span>
             <Segmented
               size="sm"
               value={prefs.embeddingMode}
@@ -482,7 +480,7 @@ export function EnginePanel() {
                 { value: 'api', label: 'API' },
               ]}
             />
-            <span className="ml-auto flex items-center gap-2 text-[11.5px] text-muted/75">
+            <span className="ml-auto flex items-center gap-2 text-meta text-muted/75">
               {embedStatus}
               {prefs.embeddingMode === 'local' && !embedder?.tag.startsWith('local:') ? (
                 <a href="#models" className="text-[rgb(var(--copper))] hover:underline">
@@ -504,7 +502,7 @@ export function EnginePanel() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div
               data-resident={residents.map((row) => row.modelId).join(' ')}
-              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted"
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted"
             >
               <span className="flex items-center gap-1.5">
                 <span
@@ -521,7 +519,7 @@ export function EnginePanel() {
                   {loadingModel.label} · 加载中{' '}
                   {Math.round((loadingState?.progress ?? 0) * 100)}%
                   {loadingState?.total ? (
-                    <span className="ml-1.5 font-mono text-[10px] text-muted/65">
+                    <span className="ml-1.5 font-mono text-micro text-muted/65">
                       {formatBytes(loadingState.loaded ?? 0)} / {formatBytes(loadingState.total)}
                     </span>
                   ) : null}
@@ -529,7 +527,7 @@ export function EnginePanel() {
                       another; naming the phase stops a 2GB leg from looking
                       like a stalled graph download. */}
                   {loadingState?.file?.includes('_data') ? (
-                    <span className="ml-1.5 text-[10px] text-muted/60">权重分片</span>
+                    <span className="ml-1.5 text-micro text-muted/60">权重分片</span>
                   ) : null}
                 </span>
               ) : null}
@@ -540,17 +538,17 @@ export function EnginePanel() {
                 const model = findModel(row.modelId);
                 return (
                   <span key={row.modelId} className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-muted/50">
+                    <span className="text-micro text-muted/50">
                       {row.task === 'text' ? '文本' : '嵌入'}
                     </span>
                     <span className="text-ink/80">{model?.label ?? row.modelId}</span>
-                    <span className="font-mono text-[10px] text-muted/60">
+                    <span className="font-mono text-micro text-muted/60">
                       {backendLabel(row.backend)} · {row.threads} 线程
                     </span>
                     <button
                       type="button"
                       onClick={() => void unload(row.modelId, model?.label)}
-                      className="text-[11.5px] text-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
+                      className="text-meta text-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
                     >
                       卸载
                     </button>
@@ -561,7 +559,7 @@ export function EnginePanel() {
               {residents.length > 0 ? (
                 // One figure per pool: a GPU session does not consume the wasm
                 // heap, so a single "x / 3.3 GB" would read as an overload.
-                <span className="ml-auto flex flex-wrap items-center gap-x-3 font-mono text-[10px] text-muted/55">
+                <span className="ml-auto flex flex-wrap items-center gap-x-3 font-mono text-micro text-muted/55">
                   {usedPools(residents).map((pool) => (
                     <span
                       key={pool}
@@ -580,7 +578,7 @@ export function EnginePanel() {
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="text-[11.5px] text-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
+                  className="text-meta text-muted underline-offset-2 transition-colors hover:text-ink hover:underline"
                 >
                   刷新页面归还内存
                 </button>
@@ -594,7 +592,7 @@ export function EnginePanel() {
                 onChange={(event) =>
                   void patch({ source: event.target.value as 'modelscope' | 'huggingface' })
                 }
-                className="h-8 w-full text-[11.5px] sm:w-[178px]"
+                className="h-8 w-full text-meta sm:w-[178px]"
               >
                 <option value="modelscope">下载源 · ModelScope</option>
                 <option value="huggingface">下载源 · HuggingFace</option>
@@ -605,7 +603,7 @@ export function EnginePanel() {
                 onChange={(event) =>
                   void patch({ backend: event.target.value as 'auto' | 'webgpu' | 'wasm' })
                 }
-                className="h-8 w-full text-[11.5px] sm:w-[190px]"
+                className="h-8 w-full text-meta sm:w-[190px]"
               >
                 <option value="auto">后端 · WASM 量化</option>
                 <option value="webgpu">后端 · WebGPU</option>
@@ -620,7 +618,7 @@ export function EnginePanel() {
                   onChange={(event) =>
                     void patch({ gpuPrecision: event.target.value as GpuPrecision })
                   }
-                  className="h-8 w-full text-[11.5px] sm:w-[176px]"
+                  className="h-8 w-full text-meta sm:w-[176px]"
                 >
                   <option value="fp16">精度 · fp16</option>
                   <option value="q4f16">精度 · 4 位（省一半）</option>
@@ -630,7 +628,7 @@ export function EnginePanel() {
           </div>
 
           {backend === 'webgpu' && prefs.gpuPrecision === 'q4f16' ? (
-            <p className="text-[11px] leading-relaxed text-muted/70">
+            <p className="text-meta leading-relaxed text-muted/70">
               4 位只作用于文本模型，省一半显存；嵌入模型仍走 fp16——BGE 的 4 位会话在 WebGPU
               上建不起来（ONNX Runtime 1151160272），而它本来就只有百兆级。
             </p>
@@ -650,22 +648,22 @@ export function EnginePanel() {
         />
 
         {retired.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11.5px] text-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-meta text-muted">
             <span>旧版模型权重</span>
-            <span className="text-[11px] text-muted/70">
+            <span className="text-meta text-muted/70">
               {retired.map((row) => row.label).join(' / ')} · {formatBytes(retiredBytes)}
             </span>
             <button
               type="button"
               onClick={() => void dropRetired()}
-              className="ml-auto text-[11.5px] text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
+              className="ml-auto text-meta text-muted underline-offset-2 transition-colors hover:text-[#a24a3f] hover:underline"
             >
               清理
             </button>
           </div>
         ) : null}
 
-        <p className="text-[11px] leading-relaxed text-muted/70">
+        <p className="text-meta leading-relaxed text-muted/70">
           权重存在本机浏览器缓存，不会上传。卸载只释放内存，刷新页面才真正归还。
           {usage
             ? ` 存储已用 ${formatBytes(usage.used)} / ${formatBytes(usage.quota)}（${usedPercent}%）${
@@ -678,9 +676,6 @@ export function EnginePanel() {
         </p>
         </div>
       </Panel>
-
-      <VaultPanel />
-      <SchedulingCard />
     </>
   );
 }

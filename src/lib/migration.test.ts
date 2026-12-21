@@ -7,6 +7,42 @@ import { saveEndpoint, type Endpoint } from '@/lib/providers';
 const DB_NAME = 'loomscape';
 
 /** Builds the v1 schema by hand: providers used to be keyed by `id`. */
+/** v3 still had the browser-local social stores. */
+function seedV3Social(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 3);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('contacts')) {
+        db.createObjectStore('contacts', { keyPath: 'uid' });
+      }
+      if (!db.objectStoreNames.contains('conversations')) {
+        db.createObjectStore('conversations', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('messages')) {
+        db.createObjectStore('messages', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function objectStoreNames(): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME);
+    request.onsuccess = () => {
+      const names = Array.from(request.result.objectStoreNames);
+      request.result.close();
+      resolve(names);
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
 function seedV1(): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
@@ -85,6 +121,17 @@ describe('v1 to v2 migration', () => {
     const users = await all<{ id: string; handle: string }>(STORES.users);
     expect(users).toHaveLength(1);
     expect(users[0].handle).toBe('旧用户');
+  });
+
+  it('drops the old browser-local social stores', async () => {
+    await seedV3Social();
+    // Opening through the current DB layer runs the v4 migration.
+    await all(STORES.prefs);
+    const names = await objectStoreNames();
+    expect(names).not.toContain('contacts');
+    expect(names).not.toContain('conversations');
+    expect(names).not.toContain('messages');
+    expect(names).toContain('users');
   });
 
 });

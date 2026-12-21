@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Aperture, Download, Loader2, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/field';
@@ -11,9 +11,13 @@ import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { requestImages } from '@/lib/api';
 import { renderOfflineArtwork } from '@/lib/demo';
-import { compress, downloadDataUrl } from '@/lib/image-utils';
+import { compressVariants, downloadDataUrl } from '@/lib/image-utils';
 import { callCount, imagesPerCall, MAX_IMAGES } from '@/lib/image-limits';
-import { listProjects, relativeTime, saveProject, type Project } from '@/lib/projects';
+import { deleteAsset, saveAssetFromDataUrl } from '@/lib/assets';
+import { opaqueId } from '@/lib/id';
+import { AssetImage } from '@/components/asset-image';
+import { listRecentProjects, relativeTime, saveProject, type Project } from '@/lib/projects';
+import { getPref, setPref } from '@/lib/db';
 import { useCursorHandoff } from '@/lib/cursor/handoff';
 
 type Aspect = '1:1' | '4:3' | '3:4' | '16:9';
@@ -46,7 +50,29 @@ const ASPECT_CLASS: Record<Aspect, string> = {
   '16:9': 'aspect-[16/9]',
 };
 
+const IMAGE_DRAFT_PREFIX = 'loomscape:image-draft:v1:';
+
 type Shot = { id: string; src: string; mode: 'live' | 'offline'; prompt: string };
+
+function reviveShots(value: unknown): Shot[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .flatMap((item) => {
+      if (!item || typeof item !== 'object') return [];
+      const row = item as Partial<Shot>;
+      if (typeof row.id !== 'string' || typeof row.src !== 'string' || !row.src) return [];
+      if (row.mode !== 'live' && row.mode !== 'offline') return [];
+      return [
+        {
+          id: row.id,
+          src: row.src,
+          mode: row.mode,
+          prompt: typeof row.prompt === 'string' ? row.prompt : '',
+        },
+      ];
+    })
+    .slice(0, MAX_IMAGES);
+}
 
 export default function ImageWorkbench() {
   const { user } = useAuth();
@@ -60,6 +86,11 @@ export default function ImageWorkbench() {
   const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
   const [archive, setArchive] = useState<Project[]>([]);
+  const [draftReady, setDraftReady] = useState(false);
+  const [shotsReady, setShotsReady] = useState(false);
+  const shotsTouchedRef = useRef(false);
+  const ownerId = user?.id ?? null;
+  const draftKey = ownerId ? `${IMAGE_DRAFT_PREFIX}${ownerId}` : null;
 
   // CogView and Stability return one image per request, so "4 张" is four calls.
   const perCall = imagesPerCall(endpoints.image);
@@ -67,15 +98,90 @@ export default function ImageWorkbench() {
 
   useEffect(() => {
     if (!user) return;
-    listProjects(user.id, 'image')
-      .then((rows) => setArchive(rows.slice(0, 6)))
+    listRecentProjects(user.id, 'image', 6)
+      .then((rows) => setArchive(rows))
       .catch(() => setArchive([]));
   }, [user]);
 
+  useEffect(() => {
+    if (!draftKey) {
+      setDraftReady(false);
+      return;
+    }
+    setDraftReady(false);
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (raw) {
+        const draft = JSON.parse(raw) as {
+          prompt?: unknown;
+          aspect?: unknown;
+          count?: unknown;
+        };
+        if (typeof draft.prompt === 'string') setPrompt(draft.prompt);
+        if (ASPECTS.some((item) => item.value === draft.aspect)) {
+          setAspect(draft.aspect as Aspect);
+        }
+        if (draft.count === '1' || draft.count === '2' || draft.count === '4') {
+          setCount(draft.count);
+        }
+      }
+    } catch {
+      // Ignore a corrupt draft; the controls keep their defaults.
+    }
+    setDraftReady(true);
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!ownerId) {
+      setShotsReady(false);
+      return;
+    }
+    shotsTouchedRef.current = false;
+    let alive = true;
+    void getPref<{ shots?: unknown }>(`image-draft:v1:${ownerId}`, {})
+      .then((saved) => {
+        if (!alive) return;
+        const restored = reviveShots(saved.shots);
+        if (!shotsTouchedRef.current && restored.length) setShots(restored);
+        setShotsReady(true);
+      })
+      .catch(() => {
+        if (alive) setShotsReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [ownerId]);
+
   useCursorHandoff('image', (handoff) => {
     setPrompt(handoff.prompt);
-    toast('已带入 AI 光标上下文', 'success');
+    toast('提示词已填入', 'success');
   });
+
+  useEffect(() => {
+    if (!draftKey || !draftReady) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftKey,
+          JSON.stringify({ prompt, aspect, count, savedAt: Date.now() }),
+        );
+      } catch {
+        // A full storage quota should not stop the generation controls.
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, draftReady, prompt, aspect, count]);
+
+  useEffect(() => {
+    if (!ownerId || !shotsReady) return;
+    const timer = window.setTimeout(() => {
+      void setPref(`image-draft:v1:${ownerId}`, { shots, savedAt: Date.now() }).catch(
+        () => undefined,
+      );
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [ownerId, shotsReady, shots]);
 
   const generate = async () => {
     const brief = prompt.trim();
@@ -95,6 +201,7 @@ export default function ImageWorkbench() {
           size: API_SIZE[aspect],
           count: wanted,
         });
+        shotsTouchedRef.current = true;
         setShots(
           images.map((image, index) => ({
             id: `shot_${Date.now()}_${index}`,
@@ -118,6 +225,7 @@ export default function ImageWorkbench() {
             next.push({ id: `shot_${Date.now()}_${i}`, src, mode: 'offline', prompt: brief });
           }
         }
+        shotsTouchedRef.current = true;
         setShots(next);
       }
     } catch (error) {
@@ -129,33 +237,55 @@ export default function ImageWorkbench() {
 
   const keep = async (shot: Shot) => {
     if (!user) return;
+    let assetId: string | undefined;
     try {
-      const thumb = await compress(shot.src, 640);
+      const projectId = opaqueId('image');
+      const [full, preview] = await compressVariants(shot.src, [
+        { maxWidth: 640, quality: 0.82 },
+        { maxWidth: 200, quality: 0.7 },
+      ]);
+      const asset = await saveAssetFromDataUrl({
+        owner: user.id,
+        projectId,
+        kind: 'image',
+        title: shot.prompt,
+        dataUrl: full,
+        prompt: shot.prompt,
+        source: shot.mode === 'live' ? endpoints.image.model : 'local canvas',
+      });
+      assetId = asset.id;
       const record = await saveProject({
+        id: projectId,
         owner: user.id,
         kind: 'image',
         title: shot.prompt,
         summary: `${aspect} · ${shot.mode === 'live' ? '服务生成' : '程序化构图'}`,
-        payload: { prompt: shot.prompt, aspect, src: thumb, mode: shot.mode },
+        // The preview keeps legacy list/cursor consumers useful without
+        // copying the full image into every project record.
+        payload: { prompt: shot.prompt, aspect, src: preview, assetId: asset.id, mode: shot.mode },
       });
       setArchive((rows) => [record, ...rows].slice(0, 6));
       toast('已存入作品库', 'success');
     } catch {
+      if (assetId) await deleteAsset(assetId).catch(() => undefined);
       toast('保存失败，可能是存储空间不足', 'error');
     }
   };
 
   const drop = async (id: string) => {
+    const title = archive.find((row) => row.id === id)?.title ?? '这件作品';
+    if (!window.confirm(`删除「${title}」和它的素材？此操作不可撤销。`)) return;
     const { deleteProject } = await import('@/lib/projects');
     await deleteProject(id);
     setArchive((rows) => rows.filter((row) => row.id !== id));
+    toast('作品已删除', 'success');
   };
 
   return (
     <div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="space-y-5">
-          <Panel title="描述">
+          <Panel title="描述" hint="提示词与参数自动保存在本机">
             <Textarea
               rows={6}
               value={prompt}
@@ -167,7 +297,7 @@ export default function ImageWorkbench() {
 
             <div className="mt-4 space-y-4">
               <div>
-                <div className="mb-2 text-[12.5px] font-medium tracking-wide text-muted">比例</div>
+                <div className="mb-2 text-small font-medium tracking-wide text-muted">比例</div>
                 <Segmented
                   size="sm"
                   value={aspect}
@@ -177,7 +307,7 @@ export default function ImageWorkbench() {
               </div>
 
               <div>
-                <div className="mb-2 text-[12.5px] font-medium tracking-wide text-muted">数量</div>
+                <div className="mb-2 text-small font-medium tracking-wide text-muted">数量</div>
                 <Segmented
                   size="sm"
                   value={count}
@@ -202,7 +332,7 @@ export default function ImageWorkbench() {
               {busy ? '正在出图' : '生成'}
             </Button>
 
-            <p className="mt-3 text-[11px] leading-relaxed text-muted/70">
+            <p className="mt-3 text-meta leading-relaxed text-muted/70">
               {live
                 ? perCall < MAX_IMAGES
                   ? `${endpoints.image.model} 每次只出 ${perCall} 张：选 ${count} 张会调用 ${calls} 次，按 ${calls} 次计费。`
@@ -213,17 +343,17 @@ export default function ImageWorkbench() {
 
           <Panel title="归档" hint="保存的画面会压缩到 640px">
             {archive.length === 0 ? (
-              <p className="text-[12px] text-muted/75">还没有归档的画面。</p>
+              <p className="text-small text-muted/75">还没有归档的画面。</p>
             ) : (
               <div className="grid grid-cols-3 gap-2">
                 {archive.map((item) => {
-                  const payload = item.payload as { src?: string };
+                  const payload = item.payload as { src?: string; assetId?: string };
                   return (
-                    <div key={item.id} className="group relative overflow-hidden rounded-lg">
-                      {payload.src ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={payload.src}
+                    <div key={item.id} className="relative overflow-hidden rounded-lg">
+                      {payload.assetId || payload.src ? (
+                        <AssetImage
+                          assetId={payload.assetId}
+                          fallbackSrc={payload.src}
                           alt={item.title}
                           className="aspect-square w-full object-cover"
                         />
@@ -233,12 +363,12 @@ export default function ImageWorkbench() {
                       <button
                         type="button"
                         onClick={() => drop(item.id)}
-                        aria-label="删除"
-                        className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-md bg-[rgb(var(--paper))]/85 text-muted opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 hover:text-[#a24a3f]"
+                        aria-label="删除归档画面"
+                        className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-md bg-[rgb(var(--paper))]/85 text-muted backdrop-blur transition-colors hover:text-[#a24a3f]"
                       >
-                        <Trash2 size={11} />
+                        <Trash2 size={12} />
                       </button>
-                      <div className="absolute inset-x-0 bottom-0 truncate bg-[rgb(var(--paper))]/80 px-1.5 py-1 font-mono text-[8.5px] text-muted/80 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">
+                      <div className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-[rgba(20,16,28,0.8)] to-transparent px-2 pb-1.5 pt-6 text-micro text-white/85">
                         {relativeTime(item.updatedAt)}
                       </div>
                     </div>
@@ -260,7 +390,7 @@ export default function ImageWorkbench() {
               {Array.from({ length: Number(count) }).map((_, index) => (
                 <div
                   key={index}
-                  className={`skeleton rounded-xl ${ASPECT_CLASS[aspect]}`}
+                  className={`skeleton rounded-control ${ASPECT_CLASS[aspect]}`}
                   style={{ animationDelay: `${index * 120}ms` }}
                 />
               ))}
@@ -277,37 +407,32 @@ export default function ImageWorkbench() {
               }`}
             >
               {shots.map((shot) => (
-                <figure key={shot.id} className="group relative overflow-hidden rounded-xl">
+                <figure key={shot.id} className="overflow-hidden rounded-control border border-white/40 bg-white/20">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={shot.src}
                     alt={shot.prompt}
-                    className={`w-full object-cover ${ASPECT_CLASS[aspect]} shadow-[0_12px_30px_-16px_rgba(61,54,72,0.45)]`}
+                    className={`w-full object-cover ${ASPECT_CLASS[aspect]}`}
                   />
-
-                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-[rgba(20,26,36,0.55)] to-transparent px-3 pb-2.5 pt-8 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/80">
-                      {shot.mode === 'live' ? 'remote' : 'local canvas'}
+                  <figcaption className="flex items-center justify-between gap-2 px-3 py-2.5">
+                    <span className="text-meta text-muted/75">
+                      {shot.mode === 'live' ? '云端生成' : '本机生成'}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => downloadDataUrl(shot.src, `loomscape-${Date.now()}.png`)}
-                        className="grid h-7 w-7 place-items-center rounded-md bg-white/15 text-white/90 backdrop-blur transition-colors hover:bg-white/25"
-                        aria-label="下载"
                       >
                         <Download size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => keep(shot)}
-                        className="grid h-7 w-7 place-items-center rounded-md bg-white/15 text-white/90 backdrop-blur transition-colors hover:bg-white/25"
-                        aria-label="保存"
-                      >
+                        下载
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => keep(shot)}>
                         <Save size={12} />
-                      </button>
+                        保存
+                      </Button>
                     </div>
-                  </div>
+                  </figcaption>
                 </figure>
               ))}
             </div>

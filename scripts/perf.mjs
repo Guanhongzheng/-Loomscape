@@ -25,9 +25,12 @@ const budget = {
   lcp: Number(process.env.PERF_LCP_MS ?? 4000),
   overview: Number(process.env.PERF_OVERVIEW_MS ?? 5000),
   click: Number(process.env.PERF_CLICK_MS ?? 3000),
+  route: Number(process.env.PERF_ROUTE_MS ?? 4000),
+  longTask: Number(process.env.PERF_LONGTASK_MS ?? 1500),
 };
 
 let server = null;
+let browser = null;
 
 async function reachable(url) {
   try {
@@ -89,12 +92,13 @@ function metric(name, value, limit) {
 }
 
 try {
-  const browser = await launch();
+  browser = await launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
 
   await page.addInitScript(() => {
     window.__lcp = 0;
+    window.__longTasks = [];
     try {
       new PerformanceObserver((list) => {
         const entries = list.getEntries();
@@ -104,14 +108,29 @@ try {
     } catch {
       // LCP is not available in every engine; the other metrics still run.
     }
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.__longTasks.push(entry.duration);
+        }
+      }).observe({ type: 'longtask', buffered: true });
+    } catch {
+      // Long Tasks API is Chromium-only.
+    }
   });
 
   const started = Date.now();
   await page.goto(base + '/#workspace', { waitUntil: 'networkidle' });
+  // The shell may paint the overview before auth hydration finishes. Wait for
+  // the real gate, then choose the guest so later direct routes stay unlocked.
   const gate = page.locator('[data-auth-gate]');
-  if (await gate.count()) {
+  const gateVisible = await gate
+    .waitFor({ state: 'visible', timeout: 8_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (gateVisible) {
     await gate.getByRole('button', { name: /以访客身份继续/ }).click();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(800);
   }
   await page.waitForSelector('[data-overview="continue"]', { timeout: 15_000 });
   const overviewMs = Date.now() - started;
@@ -130,28 +149,47 @@ try {
       lcp: window.__lcp || 0,
       dcl: nav?.domContentLoadedEventEnd ?? 0,
       firstPaint: paints.find((entry) => entry.name === 'first-contentful-paint')?.startTime ?? 0,
+      longTasks: window.__longTasks || [],
     };
   });
 
   metric('LCP', browserMetrics.lcp, budget.lcp);
   metric('overview ready', overviewMs, budget.overview);
   metric('first contentful paint', browserMetrics.firstPaint, budget.overview);
+  metric(
+    'longest task during overview startup',
+    Math.max(0, ...browserMetrics.longTasks),
+    budget.longTask,
+  );
 
   const clickStarted = Date.now();
   await page.locator('aside a[href="/studio/chat"]').first().click();
   await page.waitForURL('**/studio/chat**', { timeout: 8_000 });
   const clickMs = Date.now() - clickStarted;
   metric('overview → 对话 click', clickMs, budget.click);
-
-  console.log(
-    `INFO  DOMContentLoaded ${Math.round(browserMetrics.dcl)}ms · viewport ${await page.evaluate(() => `${window.innerWidth}×${window.innerHeight}`)}`,
+  await page.waitForFunction(
+    () =>
+      Array.from(document.querySelectorAll('[data-studio-title]')).some(
+        (node) => (node.textContent ?? '').trim() === '对话',
+      ),
+    null,
+    { timeout: 8_000 },
   );
 
-  await browser.close();
+  const timelineStarted = Date.now();
+  await page.goto(base + '/studio/timeline', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-timeline-ready="true"]', { timeout: 15_000 });
+  metric('时间线 direct load', Date.now() - timelineStarted, budget.route);
+
+  console.log(
+    `INFO  DOMContentLoaded ${Math.round(browserMetrics.dcl)}ms · viewport ${await page.evaluate(() => `${window.innerWidth}×${window.innerHeight}`)} · long tasks ${browserMetrics.longTasks.length}`,
+  );
+
 } catch (error) {
   console.error(`perf run failed: ${error instanceof Error ? error.message : String(error)}`);
   failures.push('run');
 } finally {
+  await browser?.close().catch(() => undefined);
   stopServer();
 }
 

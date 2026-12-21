@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Transcript } from '@/app/studio/chat/transcript';
 import { KnowledgePanel } from '@/app/studio/chat/knowledge-panel';
+import { RetrievalDetails } from '@/app/studio/chat/retrieval-panel';
 import type { Turn } from '@/app/studio/chat/parts';
-import type { DocumentSummary } from '@/lib/memory';
+import type { DocumentSummary, RetrievalResult } from '@/lib/memory';
 
 /**
  * These render the components to a string instead of mounting them. That needs
@@ -71,7 +72,7 @@ describe('Transcript', () => {
 });
 
 const doc = (patch: Partial<DocumentSummary> = {}): DocumentSummary =>
-  ({ docId: 'd1', title: '品牌手册', chunks: 3, chars: 1200, ...patch }) as DocumentSummary;
+  ({ docId: 'd1', title: '品牌手册', chunks: 3, cards: 0, chars: 1200, ...patch }) as DocumentSummary;
 
 describe('KnowledgePanel', () => {
   const base = {
@@ -101,5 +102,64 @@ describe('KnowledgePanel', () => {
     expect(html).toContain('品牌手册');
     expect(html).toContain('3 段');
     expect(html).toContain('移除 品牌手册');
+  });
+
+  it('shows summary-card coverage next to the chunk count', () => {
+    const html = renderToStaticMarkup(
+      createElement(KnowledgePanel, { ...base, docs: [doc({ cards: 1 })] }),
+    );
+    expect(html).toContain('3 段 · 1 张摘要卡');
+  });
+});
+
+describe('RetrievalDetails', () => {
+  it('explains the current chain and renders the last recall', () => {
+    const recall = {
+      hits: [
+        {
+          record: {
+            id: 'm1',
+            source: { docTitle: '品牌手册' },
+            text: '光的描述',
+            pinned: true,
+          },
+          score: 0.5,
+          semantic: 0.6,
+          lexical: 0.4,
+        },
+        { record: { id: 'm2', text: '语气克制' }, score: 0.3, semantic: 0.2, lexical: 0.5 },
+      ],
+      report: {
+        query: '品牌手册',
+        owner: 'usr_1',
+        depth: 'mid',
+        depthLabel: '均衡',
+        intent: 'recent',
+        intentLabel: '最近优先',
+        topK: 6,
+        contextTokens: 2800,
+        minScore: 0.2,
+        candidateCount: 10,
+        resultCount: 2,
+        expandedCount: 1,
+        durationMs: 4,
+      },
+    } as never as RetrievalResult;
+
+    const html = renderToStaticMarkup(
+      createElement(RetrievalDetails, {
+        embedder: { tag: 'hash', label: '哈希', dims: 192 },
+        recall,
+      }),
+    );
+
+    expect(html).toContain('语义与关键词融合');
+    expect(html).toContain('命中 2');
+    expect(html).toContain('TopK 6');
+    expect(html).toContain('均衡');
+    expect(html).toContain('最近优先');
+    expect(html).toContain('相邻扩展 1');
+    expect(html).toContain('固定');
+    expect(html).not.toContain('取前 4 条');
   });
 });

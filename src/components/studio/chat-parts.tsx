@@ -24,7 +24,7 @@ export function ToolBadges({ message }: { message: Message }) {
         return (
           <span
             key={invocation.toolCallId}
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[9.5px] tracking-wide text-muted shadow-[var(--shadow-inset-sm)]"
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-micro tracking-wide text-muted shadow-[var(--shadow-inset-sm)]"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--copper))]/70" />
             {invocation.toolName}

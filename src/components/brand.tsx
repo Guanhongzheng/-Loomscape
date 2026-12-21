@@ -43,21 +43,21 @@ export function Wordmark({
     <span
       className={cn(
         'flex items-center gap-3',
-        light ? 'text-[#F2EEEA]' : 'text-ink',
+        light ? 'text-[rgb(var(--paper))]' : 'text-ink',
         className,
       )}
     >
       {showMark ? <Mark className={small ? 'h-[22px] w-[22px]' : 'h-[28px] w-[28px]'} /> : null}
       <span className="flex flex-col leading-none">
-        <span className={cn('font-serif tracking-[0.08em]', small ? 'text-[14px]' : 'text-[16px]')}>
+        <span className={cn('font-serif tracking-[0.08em]', small ? 'text-section' : 'text-subtitle')}>
           织境
         </span>
         {compact ? null : (
           <span
             className={cn(
               'mt-1 font-mono uppercase',
-              small ? 'text-[7.5px] tracking-[0.28em]' : 'text-[9px] tracking-[0.32em]',
-              light ? 'text-[#F2EEEA]/50' : 'text-muted/85',
+              small ? 'text-micro tracking-[0.28em]' : 'text-micro tracking-[0.32em]',
+              light ? 'text-[rgb(var(--paper))]/50' : 'text-muted/85',
             )}
           >
             Loomscape

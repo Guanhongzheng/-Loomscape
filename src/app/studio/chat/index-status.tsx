@@ -50,7 +50,7 @@ export function IndexStatus({ refreshKey }: { refreshKey: number }) {
 
   return (
     <div className="mt-3 flex items-center justify-between gap-3 border-t border-[rgb(var(--line))]/60 pt-3">
-      <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
+      <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted">
         <span
           aria-hidden="true"
           className={cn(
@@ -72,7 +72,7 @@ export function IndexStatus({ refreshKey }: { refreshKey: number }) {
         type="button"
         onClick={() => void run()}
         disabled={busy}
-        className="shrink-0 text-[11px] text-muted underline-offset-2 transition-colors hover:text-ink hover:underline disabled:opacity-50"
+        className="shrink-0 text-meta text-muted underline-offset-2 transition-colors hover:text-ink hover:underline disabled:opacity-50"
       >
         {busy ? '检查…' : '重建索引'}
       </button>

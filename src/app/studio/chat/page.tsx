@@ -14,19 +14,24 @@ import { compress } from '@/lib/image-utils';
 import { findModel, useEngines, useModelRuntime } from '@/lib/engines';
 import { streamLocal } from '@/lib/local-runtime';
 import {
+  MEMORY_DEPTH_POLICY,
   activeEmbedder,
+  approximateTokens,
+  contextBudgetFor,
   forgetDocument,
   listDocuments,
   readMemoryPrefs,
   remember,
   rememberDocument,
-  retrieve,
+  retrieveWithReport,
   toRagSources,
   type DocumentSummary,
   type EmbedderInfo,
+  type MemoryDepth,
   type RecallHit,
+  type RetrievalResult,
 } from '@/lib/memory';
-import { composeRagContext, systemPrompt as buildSystem } from '@/lib/rag';
+import { composeRagContextByTokens, systemPrompt as buildSystem } from '@/lib/rag';
 import {
   deleteChat,
   listChats,
@@ -73,12 +78,14 @@ export default function ChatWorkbench() {
   const [localTurns, setLocalTurns] = useState<Turn[]>([]);
   const [localBusy, setLocalBusy] = useState(false);
   const [ragOn, setRagOn] = useState(true);
+  const [memoryDepth, setMemoryDepth] = useState<MemoryDepth>('mid');
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
   const [embedder, setEmbedder] = useState<EmbedderInfo | null>(null);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [importing, setImporting] = useState(false);
   const [cloudSources, setCloudSources] = useState<Map<number, RecallHit[]>>(new Map());
+  const [lastRecall, setLastRecall] = useState<RetrievalResult | null>(null);
   const [sessions, setSessions] = useState<ChatSummary[]>([]);
   // A fresh id from the first paint: a message sent before the history loads
   // still has somewhere to go, instead of being written under an empty id.
@@ -120,13 +127,16 @@ export default function ChatWorkbench() {
 
   useEffect(() => {
     void loadEngines();
-    void readMemoryPrefs().then((value) => setRagOn(value.enabled));
+    void readMemoryPrefs().then((value) => {
+      setRagOn(value.enabled);
+      setMemoryDepth(value.depth);
+    });
   }, [loadEngines]);
 
   useCursorHandoff('chat', (handoff) => {
     setInput(handoff.prompt);
     if (handoff.images?.length) setAttachments(handoff.images.slice(0, 4));
-    toast('已带入 AI 光标上下文', 'success');
+    toast('内容已带入对话', 'success');
   });
 
   // The embedder label used to be read once on mount, so a model that finished
@@ -167,6 +177,7 @@ export default function ChatWorkbench() {
       setEditingTitle(false);
       remembered.current.clear();
       setCloudSources(sourcesOf(turns));
+      setLastRecall(null);
 
       // Cloud transcripts have to go back through useChat: it is what holds
       // the history the next request sends. Local ones live in this component.
@@ -227,6 +238,7 @@ export default function ChatWorkbench() {
     setMessages([]);
     setLocalTurns([]);
     setCloudSources(new Map());
+    setLastRecall(null);
     remembered.current.clear();
     customTitle.current = '';
     setEditingTitle(false);
@@ -241,10 +253,11 @@ export default function ChatWorkbench() {
   }
 
   async function dropChat(id: string) {
+    if (!window.confirm('删除这条对话记录？此操作不可撤销。')) return;
     await deleteChat(id);
     const rows = await listChats(owner);
     setSessions(rows);
-    toast('已删除会话', 'success');
+    toast('已删除对话', 'success');
     if (id !== activeId) return;
 
     // Move to the next session before clearing, so the save effect cannot
@@ -257,6 +270,7 @@ export default function ChatWorkbench() {
       setMessages([]);
       setLocalTurns([]);
       setCloudSources(new Map());
+      setLastRecall(null);
       remembered.current.clear();
       customTitle.current = '';
     }
@@ -333,15 +347,27 @@ export default function ChatWorkbench() {
       }
     }
 
-    const hits = ragOn
-      ? await retrieve(text, owner, {
-          topK: 4,
+    const depthPolicy = MEMORY_DEPTH_POLICY[memoryDepth];
+    const historyTokens = localMode
+      ? approximateTokens(localHistory(localTurns).map((turn) => turn.content).join('\n'))
+      : approximateTokens(messages.map(textOf).join('\n'));
+    const contextTokens = contextBudgetFor(memoryDepth, {
+      contextWindow: localMode ? (localModel?.contextWindow ?? 32_768) : 32_768,
+      outputTokens: localMode ? 240 : 1400,
+      historyTokens,
+    });
+    const retrieval = ragOn
+      ? await retrieveWithReport(text, owner, {
+          topK: depthPolicy.topK,
+          contextTokens,
           // 'note' is where finished answers are stored. Feeding them back as
           // sources made the model quote itself, which read as repetition.
-          kinds: ['doc', 'text', 'story', 'voice'],
+          kinds: ['doc', 'card', 'text', 'story', 'voice'],
         })
-      : [];
-    const context = composeRagContext(toRagSources(hits));
+      : null;
+    const hits = retrieval?.hits ?? [];
+    setLastRecall(retrieval);
+    const context = composeRagContextByTokens(toRagSources(hits), contextTokens);
     setInput('');
 
     if (localMode) {
@@ -465,6 +491,7 @@ export default function ChatWorkbench() {
     setMessages([]);
     setLocalTurns([]);
     setCloudSources(new Map());
+    setLastRecall(null);
     remembered.current.clear();
     customTitle.current = '';
     const stale = activeId;
@@ -542,7 +569,7 @@ export default function ChatWorkbench() {
       <WorkbenchHeader
         index="02"
         title="对话"
-        description="先检索本地知识库，再把命中的片段交给模型。云端走 AI SDK 流式，本地模型在浏览器内推理；引用编号可以直接对回来源。"
+        description="把本地知识库里的片段带入对话；回答中的引用编号可以回到来源。"
         actions={<ChannelBadge channel="text" />}
       />
 
@@ -569,16 +596,18 @@ export default function ChatWorkbench() {
         <Panel
           className="order-1 flex h-full min-h-[420px] flex-col md:min-h-[520px] xl:order-2"
           bodyClassName="flex min-h-0 flex-1 flex-col p-0"
-          title="对话"
+          title="当前对话"
           hint={`${turns.filter((turn) => turn.role === 'assistant').length} 轮`}
           action={
             turns.length ? (
               <button
                 type="button"
-                onClick={reset}
-                className="text-[11.5px] text-muted transition-colors hover:text-ink"
+                onClick={() => {
+                  if (window.confirm('清空当前对话并删除已保存的记录？此操作不可撤销。')) reset();
+                }}
+                className="text-meta text-muted transition-colors hover:text-ink"
               >
-                清空
+                清空对话
               </button>
             ) : null
           }
@@ -622,7 +651,7 @@ export default function ChatWorkbench() {
             footer={
               <>
                 <IndexStatus refreshKey={docs.length} />
-                <RetrievalDetails embedder={embedder} />
+                <RetrievalDetails embedder={embedder} recall={lastRecall} />
               </>
             }
             title={title}
@@ -632,7 +661,10 @@ export default function ChatWorkbench() {
             importing={importing}
             onImport={() => void importDoc()}
             rag={ragOn}
-            onRag={setRagOn}
+            onRag={(next) => {
+              setRagOn(next);
+              if (!next) setLastRecall(null);
+            }}
             docs={docs}
             onDrop={(docId) => void dropDoc(docId)}
           />

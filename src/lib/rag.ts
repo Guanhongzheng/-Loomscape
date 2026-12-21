@@ -120,6 +120,36 @@ export type RagSource = {
   score?: number;
 };
 
+const RAG_HEADER = [
+  '以下是从这个人本地知识库检索到的片段，按相关度排序。',
+  '回答时若引用了某条，在句末标注它的编号，例如 [1]；没有用到的不要标注，也不要编造编号。',
+];
+
+function sourcePrefix(source: RagSource): string {
+  const label = source.title ? `《${source.title}》` : '记忆';
+  const position =
+    source.chunk !== undefined && source.total !== undefined
+      ? ` 片段 ${source.chunk + 1}/${source.total}`
+      : '';
+  return `[${source.order}] ${label}${position}：`;
+}
+
+function joinedContext(lines: string[]): string {
+  return [...RAG_HEADER, ...lines].join('\n');
+}
+
+/** Rough token count: CJK ~1 token per char, latin ~1 per 3.2 chars. */
+export function approximateTokens(text: string): number {
+  let cjk = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if ((code >= 0x3040 && code <= 0x30ff) || (code >= 0x3400 && code <= 0x9fff)) cjk += 1;
+  }
+  const rest = Math.max(0, text.length - cjk);
+  return Math.ceil(cjk + rest / 3.2);
+}
+
+/** Character-budget variant kept for callers that already depend on it. */
 export function composeRagContext(sources: RagSource[], budget = 2400): string {
   if (!sources.length) return '';
 
@@ -127,25 +157,64 @@ export function composeRagContext(sources: RagSource[], budget = 2400): string {
   let used = 0;
 
   for (const source of sources) {
-    const label = source.title ? `《${source.title}》` : '记忆';
-    const position =
-      source.chunk !== undefined && source.total !== undefined
-        ? ` 片段 ${source.chunk + 1}/${source.total}`
-        : '';
     const snippet = source.text.replace(/\s+/g, ' ').trim().slice(0, 600);
-    const line = `[${source.order}] ${label}${position}：${snippet}`;
+    const line = `${sourcePrefix(source)}${snippet}`;
     if (used + line.length > budget) break;
     used += line.length;
     lines.push(line);
   }
 
   if (!lines.length) return '';
+  return joinedContext(lines);
+}
 
-  return [
-    '以下是从这个人本地知识库检索到的片段，按相关度排序。',
-    '回答时若引用了某条，在句末标注它的编号，例如 [1]；没有用到的不要标注，也不要编造编号。',
-    ...lines,
-  ].join('\n');
+function clipToTokens(text: string, budget: number): string {
+  if (budget <= 0) return '';
+  if (approximateTokens(text) <= budget) return text;
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (approximateTokens(text.slice(0, mid)) <= budget) low = mid;
+    else high = mid - 1;
+  }
+  return text.slice(0, low).trimEnd();
+}
+
+/**
+ * Token-aware packing for the current depth policy. The header and every
+ * selected source count against the budget. A single long source may use at
+ * most 55% of the budget so the rest can still contribute other evidence.
+ */
+export function composeRagContextByTokens(
+  sources: RagSource[],
+  tokenBudget = 2800,
+): string {
+  if (!sources.length || tokenBudget <= 0) return '';
+
+  const lines: string[] = [];
+  let used = approximateTokens(joinedContext([]));
+  if (used >= tokenBudget) return '';
+  const perSource = Math.max(120, Math.floor(tokenBudget * 0.55));
+
+  for (const source of sources) {
+    const prefix = sourcePrefix(source);
+    const prefixTokens = approximateTokens(prefix);
+    const remaining = tokenBudget - used - prefixTokens;
+    if (remaining <= 30) break;
+
+    const body = source.text.replace(/\s+/g, ' ').trim();
+    const clipped = clipToTokens(body, Math.min(remaining, perSource));
+    if (!clipped) continue;
+
+    const candidate = joinedContext([...lines, `${prefix}${clipped}`]);
+    if (approximateTokens(candidate) > tokenBudget) break;
+    lines.push(`${prefix}${clipped}`);
+    used = approximateTokens(joinedContext(lines));
+    if (tokenBudget - used < 50) break;
+  }
+
+  return lines.length ? joinedContext(lines) : '';
 }
 
 /** Numbers in brackets that actually correspond to a supplied source. */

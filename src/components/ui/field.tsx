@@ -5,7 +5,7 @@ import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes 
 import { cn } from '@/lib/cn';
 
 const fieldBase =
-  'w-full rounded-xl border border-white/70 bg-white/55 px-3.5 text-[13px] text-ink placeholder:text-muted/60 backdrop-blur-xl ' +
+  'w-full rounded-control border border-white/70 bg-white/55 px-3.5 text-body text-ink placeholder:text-muted/60 backdrop-blur-xl ' +
   'outline-none transition-[border-color,box-shadow,background-color] duration-300 ' +
   'focus:border-white/80 focus:bg-white/70 focus:shadow-[0_0_0_3px_rgb(var(--accent)/0.1)]';
 
@@ -44,7 +44,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 export function Label({ children, className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn('mb-2 block text-[12.5px] font-medium tracking-wide text-muted', className)}
+      className={cn('mb-2 block text-small font-medium text-muted', className)}
       {...props}
     >
       {children}
@@ -53,7 +53,7 @@ export function Label({ children, className, ...props }: React.LabelHTMLAttribut
 }
 
 export function Hint({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn('mt-2 text-[11.5px] leading-relaxed text-muted/80', className)}>{children}</p>;
+  return <p className={cn('mt-2 text-small text-muted/80', className)}>{children}</p>;
 }
 
 export function Field({
