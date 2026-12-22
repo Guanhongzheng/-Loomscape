@@ -30,6 +30,11 @@ const PROJECT_KIND_LABEL: Record<string, string> = {
   story: '故事',
 };
 
+function withoutLabel(snippet: string, label: string) {
+  if (!snippet || label.length < 2) return snippet;
+  return snippet.split(label).join('').replace(/\s+/g, ' ').trim();
+}
+
 /**
  * The context desk replaces "a chat box floating over the page" with the
  * pointer's actual target: one current target, optional pinned targets, and
@@ -51,13 +56,14 @@ export function CursorContextDesk({
 }: Props) {
   const currentPinned = Boolean(current && pinned.some((target) => target.id === current.id));
   const targetCount = flattenTargets(pinned).length;
+  const currentSnippet = current ? withoutLabel(current.snippet, current.label) : '';
 
   return (
     <section className="cursor-mode-context" aria-label="AI 光标上下文">
       <div className="cursor-mode-context__head">
-        <span className="cursor-mode-context__eyebrow">CONTEXT</span>
+        <span className="cursor-mode-context__eyebrow">上下文</span>
         <span className="cursor-mode-context__scope">
-          {targetCount > 0 ? `操作对象 · 已固定 ${targetCount} 项` : '操作对象 · 当前目标'}
+          {targetCount > 0 ? `已固定 ${targetCount} 项` : '当前目标'}
         </span>
         {targetCount > 0 ? (
           <button
@@ -91,8 +97,8 @@ export function CursorContextDesk({
                 : ''}
             </div>
             <div className="cursor-mode-target__label">{current.label}</div>
-            {current.snippet && current.snippet !== current.label ? (
-              <p className="cursor-mode-target__snippet">{current.snippet}</p>
+            {currentSnippet && currentSnippet !== current.label ? (
+              <p className="cursor-mode-target__snippet">{currentSnippet}</p>
             ) : null}
           </div>
         </div>

@@ -13,7 +13,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Mic, MicOff } from 'lucide-react';
 import { useEndpoints, channelReady } from '@/lib/endpoint-store';
 import { useAuth } from '@/lib/auth';
-import { createShakeDetector } from '@/lib/cursor/shake';
+import { clamp, isVisibleElement } from '@/lib/cursor/dom';
+import { CURSOR_PATH } from '@/lib/cursor/pointer-path';
+import { createShakeGate } from '@/lib/cursor/shake-gate';
 import { describeCursorPlan, sanitiseCursorPlan, type CursorAction } from '@/lib/cursor/actions';
 import { runCursorActions, type CursorExecutionContext } from '@/lib/cursor/registry';
 import { GEMMA_CURSOR_MODEL_ID, loadCursorGemma, planWithCursorModel } from '@/lib/cursor/home-model';
@@ -75,10 +77,6 @@ import { AuthDialog } from '@/components/intro/auth-dialog';
 
 const MODE_KEY = 'loom:cursor-mode';
 
-const CURSOR_PATH =
-  'M 5.45 4.20 L 17.08 8.77 Q 19.69 9.79 16.99 10.52 L 13.04 11.57 Q 11.88 11.88 11.57 13.04 L 10.52 16.99 Q 9.79 19.69 8.77 17.08 L 4.20 5.45 Q 3.40 3.40 5.45 4.20 Z';
-const DEFAULT_STATUS = '晃一晃鼠标，或者直接说一句。';
-
 type Shape = 'arrow' | 'text' | 'hand';
 type Activity = 'idle' | 'planning' | 'executing' | 'success' | 'error';
 
@@ -114,21 +112,10 @@ function speechRecognitionCtor(): SpeechRecognitionCtor | null {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
 function isEditable(target: EventTarget | null) {
   return target instanceof Element
     ? Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
     : false;
-}
-
-function visible(element: Element | null): element is HTMLElement {
-  if (!(element instanceof HTMLElement)) return false;
-  const rect = element.getBoundingClientRect();
-  const style = window.getComputedStyle(element);
-  return rect.width > 2 && rect.height > 2 && style.visibility !== 'hidden' && style.display !== 'none';
 }
 
 function findTextTarget(raw: string): HTMLElement | null {
@@ -138,7 +125,7 @@ function findTextTarget(raw: string): HTMLElement | null {
     const rect = element.getBoundingClientRect();
     return rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
   };
-  const titleCandidates = Array.from(document.querySelectorAll<HTMLElement>('h1, h2')).filter(visible);
+  const titleCandidates = Array.from(document.querySelectorAll<HTMLElement>('h1, h2')).filter(isVisibleElement);
   if (query === '标题') {
     return titleCandidates.find(inViewport) || null;
   }
@@ -146,7 +133,7 @@ function findTextTarget(raw: string): HTMLElement | null {
     document.querySelectorAll<HTMLElement>(
       'h1, h2, h3, [data-cursor-target], a, button, [role="button"], label, input, textarea',
     ),
-  ).filter(visible);
+  ).filter(isVisibleElement);
   const match = (element: HTMLElement) => {
     const haystack = [
       element.getAttribute('data-cursor-label'),
@@ -165,13 +152,13 @@ function findTextTarget(raw: string): HTMLElement | null {
 
 function pageContext() {
   const headings = Array.from(document.querySelectorAll<HTMLElement>('h1, h2, h3'))
-    .filter(visible)
+    .filter(isVisibleElement)
     .slice(0, 12)
     .map((element) => element.innerText.replace(/\s+/g, ' ').trim().slice(0, 100));
   const controls = Array.from(
     document.querySelectorAll<HTMLElement>('[data-cursor-id], main button, main a'),
   )
-    .filter((element) => visible(element) && !element.closest('.cursor-mode-menu'))
+    .filter((element) => isVisibleElement(element) && !element.closest('.cursor-mode-menu'))
     .slice(0, 30)
     .map((element) => ({
       id: element.getAttribute('data-cursor-id') || '',
@@ -224,7 +211,7 @@ export function CursorMode() {
   const [shape, setShape] = useState<Shape>('arrow');
   const [activity, setActivity] = useState<Activity>('idle');
   const [stepProgress, setStepProgress] = useState<{ done: number; total: number } | null>(null);
-  const [status, setStatus] = useState(DEFAULT_STATUS);
+  const [status, setStatus] = useState('');
   const [statusTone, setStatusTone] = useState('');
   const [apiReady, setApiReady] = useState(false);
   const [memoryCount, setMemoryCount] = useState(0);
@@ -232,6 +219,7 @@ export function CursorMode() {
   const [hint, setHint] = useState(false);
   const [cursorModelLoading, setCursorModelLoading] = useState(false);
   const [shaking, setShaking] = useState(false);
+  const [shakeReady, setShakeReady] = useState(false);
   const [currentTarget, setCurrentTarget] = useState<CursorTarget | null>(null);
   const [pinnedTargets, setPinnedTargets] = useState<CursorTarget[]>([]);
   const [recentTasks, setRecentTasks] = useState<CursorMemoryEntry[]>([]);
@@ -316,7 +304,12 @@ export function CursorMode() {
   const cursorModelLoadingRef = useRef(false);
   const menuOpenRef = useRef(false);
   const selectedRef = useRef<HTMLElement | null>(null);
-  const shakeRef = useRef(createShakeDetector());
+  const shakeRef = useRef(
+    createShakeGate({
+      onArmed: () => setShakeReady(true),
+      onDisarmed: () => setShakeReady(false),
+    }),
+  );
   const shapeRef = useRef<Shape>('arrow');
   const menuDragRef = useRef<{ dx: number; dy: number; id: number } | null>(null);
   const lastMoveRef = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -477,7 +470,7 @@ export function CursorMode() {
       setMenuOpen(true);
       menuOpenRef.current = true;
       setPositioned(false);
-      showStatus(DEFAULT_STATUS);
+      showStatus('');
       shakeRef.current.reset();
       setHint(false);
     },
@@ -1731,7 +1724,7 @@ export function CursorMode() {
         shakeRef.current.reset();
         return;
       }
-      const fired = shakeRef.current.feed(event.clientX, performance.now());
+      const fired = shakeRef.current.move(event.clientX, event.clientY, now);
       if (fired || shakeRef.current.progress() > 0) {
         setShaking(true);
         window.clearTimeout(shakeTimerRef.current);
@@ -2032,12 +2025,14 @@ export function CursorMode() {
   }, [clearHighlight]);
 
   useEffect(() => {
+    const shakeGate = shakeRef.current;
     return () => {
       window.clearTimeout(hintTimerRef.current);
       window.clearTimeout(toastTimerRef.current);
       window.clearTimeout(highlightTimerRef.current);
       window.clearTimeout(activityTimerRef.current);
       window.clearTimeout(shakeTimerRef.current);
+      shakeGate.reset();
       previewAbortRef.current?.abort();
       try {
         speechRef.current?.stop();
@@ -2075,6 +2070,7 @@ export function CursorMode() {
         data-shape={shape}
         data-activity={activity}
         data-shake={shaking ? 'true' : 'false'}
+        data-ready={shakeReady ? 'true' : 'false'}
         style={{ '--cursor-progress': `${progressDeg}deg` } as CSSProperties}
       >
         <span className="cursor-mode-pointer__aura" />
@@ -2114,7 +2110,7 @@ export function CursorMode() {
 
       {hint ? (
         <div className="cursor-mode-hint" role="status">
-          晃一晃鼠标打开 AI 菜单 · <kbd>Esc</kbd> 退出
+          停留半秒再晃一晃打开 AI 菜单 · <kbd>Esc</kbd> 退出
         </div>
       ) : null}
 
@@ -2150,7 +2146,7 @@ export function CursorMode() {
               <i />
               <i />
             </span>
-            {hasIdentity ? (
+            {hasIdentity && memoryCount > 0 ? (
               <span className="cursor-mode-menu__memory" title="AI 光标最近完成的任务">
                 记忆 {memoryCount}
               </span>
@@ -2203,9 +2199,11 @@ export function CursorMode() {
                   window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
                 }}
               />
-              <p className="cursor-mode-menu__status" data-tone={statusTone} aria-live="polite">
-                {status}
-              </p>
+              {status ? (
+                <p className="cursor-mode-menu__status" data-tone={statusTone} aria-live="polite">
+                  {status}
+                </p>
+              ) : null}
               <form className="cursor-mode-menu__composer" onSubmit={submitCommand}>
                 <input
                   ref={inputRef}
@@ -2214,7 +2212,7 @@ export function CursorMode() {
                   placeholder={
                     listening
                       ? '正在听你说…'
-                      : '说一句：打开文本创作，写一个城市夜晚的提纲'
+                      : '说一句，例如：写一个城市夜晚的提纲'
                   }
                   aria-label="让 AI 光标理解任务"
                   autoComplete="off"
@@ -2288,17 +2286,13 @@ export function CursorMode() {
                   工作台
                 </button>
               </div>
-              <button type="button" className="cursor-mode-menu__full" onClick={openFullChat}>
-                <span>小窗只做快问，改配置去聊天页</span>
-                <b>{pathname === '/studio/chat' ? '已在聊天页' : '全屏模式 →'}</b>
-              </button>
               <div className="cursor-mode-menu__foot">
                 <button type="button" onClick={() => goTo('/studio/settings', '打开高级设置')}>
                   高级设置
                 </button>
-                <span>
-                  摇一摇 / <kbd>Alt Shift K</kbd> · <kbd>Alt Shift C</kbd> 多选
-                </span>
+                <button type="button" data-primary="true" onClick={openFullChat}>
+                  {pathname === '/studio/chat' ? '已在聊天页' : '完整对话 →'}
+                </button>
                 <button type="button" onClick={() => { disableMode(); showToast('已恢复原生鼠标'); }}>
                   退出
                 </button>

@@ -82,6 +82,12 @@ export function createShakeDetector(options: ShakeOptions = {}) {
       }
       return false;
     },
+    /** Start a fresh direction count from the current resting position. */
+    arm(x: number, t: number) {
+      lastX = x;
+      lastT = t;
+      resetMotion();
+    },
     reset() {
       lastX = null;
       lastT = 0;

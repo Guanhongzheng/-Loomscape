@@ -1,12 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight, LogIn, Palette } from 'lucide-react';
+import { SPRING_NAV } from '@/lib/motion';
 import { useAuth } from '@/lib/auth';
 import { Mark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
+import { useMagneticMotion } from '@/components/ui/magnetic';
 import { Dialog } from '@/components/ui/dialog';
+import { SpotlightRing } from '@/components/ui/spotlight';
 import { PalettePicker } from '@/components/palette/palette-picker';
 import { cn } from '@/lib/cn';
 import { WeaveCanvas } from './weave-canvas';
@@ -37,9 +40,15 @@ const SECTIONS = [
  */
 const STEP_EASE = (t: number) => Math.floor(t * 5) / 5;
 
+function MagneticNavButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  const magnetic = useMagneticMotion<HTMLButtonElement>();
+  return <button {...props} {...magnetic} className={className} />;
+}
+
 export function IntroExperience({ onEnter }: { onEnter: () => void }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [paging, setPaging] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -145,6 +154,8 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
     let accumulated = 0;
     let lastAt = 0;
     let lockedUntil = 0;
+    let scrollActive = false;
+    let pagingTimer = 0;
 
     const nearest = () => {
       const list = Array.from(el.children) as HTMLElement[];
@@ -193,6 +204,16 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
       setIndex(current);
       const span = el.scrollWidth - el.clientWidth;
       flightRaw.set(span > 0 ? Math.min(Math.max(el.scrollLeft / span, 0), 1) : 0);
+
+      if (!scrollActive) {
+        scrollActive = true;
+        setPaging(true);
+      }
+      window.clearTimeout(pagingTimer);
+      pagingTimer = window.setTimeout(() => {
+        scrollActive = false;
+        setPaging(false);
+      }, 120);
     };
 
     const onKey = (event: KeyboardEvent) => {
@@ -210,6 +231,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
     el.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('keydown', onKey);
     return () => {
+      window.clearTimeout(pagingTimer);
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('scroll', onScroll);
       window.removeEventListener('keydown', onKey);
@@ -224,14 +246,17 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
       >
         <div className="intro-backdrop pointer-events-none absolute inset-0" />
         <div aria-hidden="true" className="studio-aurora z-[1] opacity-60" />
-        <WeaveCanvas className="pointer-events-none absolute inset-0 z-0 opacity-100" />
+        <WeaveCanvas
+          className="pointer-events-none absolute inset-0 z-0 opacity-100"
+          paging={paging}
+        />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 z-40">
           <div
             data-intro-chrome="header"
             className="pointer-events-auto relative flex w-full max-w-none items-center justify-between px-4 py-5 md:px-5 md:py-6"
           >
-            <button
+            <MagneticNavButton
               type="button"
               onClick={() => goTo(0)}
               className="flex items-center gap-3 text-[rgb(var(--paper))]"
@@ -239,47 +264,53 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
               <Mark className="h-[26px] w-[26px]" />
               <span className="flex items-baseline gap-2.5">
                 <span className="text-subtitle font-semibold tracking-[0.06em]">织境</span>
-                <span className="hidden font-mono text-micro uppercase tracking-[0.3em] text-[rgb(var(--paper))]/55 sm:inline">
+                <span className="hidden font-sans text-micro uppercase tracking-[0.3em] text-[rgb(var(--paper))]/55 sm:inline">
                   Loomscape
                 </span>
               </span>
-            </button>
+            </MagneticNavButton>
 
-            <nav className="intro-nav absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full p-1 md:flex">
-              {SECTIONS.map((section, i) => (
-                <button
-                  key={section.id}
-                  type="button"
-                  onClick={() => goTo(i)}
-                  aria-current={index === i ? 'page' : undefined}
-                  className={cn(
-                    'relative rounded-full px-3.5 py-2 text-small transition-[color,background-color,box-shadow] duration-150',
-                    index === i
-                      ? 'text-[rgb(var(--paper))]'
-                      : 'text-[rgb(var(--paper))]/70 hover:bg-white/10 hover:text-[rgb(var(--paper))] hover:ring-1 hover:ring-white/10',
-                  )}
-                >
-                  {index === i ? (
-                    <motion.span
-                      layoutId="intro-nav-active"
-                      className="absolute inset-0 rounded-full bg-[rgb(var(--copper))]/20 ring-1 ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_18px_-14px_rgba(0,0,0,0.85)]"
-                      transition={{ type: 'tween', duration: 0.18, ease: STEP_EASE }}
-                    >
-                      {/* The marker lives inside the travelling pill, so it
-                          cannot arrive on a different beat than the active shape. */}
-                      <span
-                        data-nav-underline
-                        className="absolute inset-x-4 bottom-[3px] h-[2px] rounded-full bg-[rgb(var(--copper))]/75"
-                      />
-                    </motion.span>
-                  ) : null}
-                  <span className="relative z-10">{section.label}</span>
-                </button>
-              ))}
-            </nav>
+            <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block">
+              <nav
+                data-spotlight=""
+                className="intro-nav relative flex items-center gap-0.5 rounded-full p-1"
+              >
+                <SpotlightRing />
+                {SECTIONS.map((section, i) => (
+                  <MagneticNavButton
+                    key={section.id}
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-current={index === i ? 'page' : undefined}
+                    className={cn(
+                      'relative rounded-full px-3.5 py-2 text-small transition-[color,background-color,box-shadow] duration-150',
+                      index === i
+                        ? 'text-[rgb(var(--paper))]'
+                        : 'text-[rgb(var(--paper))]/70 hover:bg-white/10 hover:text-[rgb(var(--paper))] hover:ring-1 hover:ring-white/10',
+                    )}
+                  >
+                    {index === i ? (
+                      <motion.span
+                        layoutId="intro-nav-active"
+                        className="absolute inset-0 rounded-full bg-[rgb(var(--copper))]/20 ring-1 ring-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_18px_-14px_rgba(0,0,0,0.85)]"
+                        transition={{ type: 'tween', duration: 0.18, ease: STEP_EASE }}
+                      >
+                        {/* The marker lives inside the travelling pill, so it
+                            cannot arrive on a different beat than the active shape. */}
+                        <span
+                          data-nav-underline
+                          className="absolute inset-x-4 bottom-[3px] h-[2px] rounded-full bg-[rgb(var(--copper))]/75"
+                        />
+                      </motion.span>
+                    ) : null}
+                    <span className="relative z-10">{section.label}</span>
+                  </MagneticNavButton>
+                ))}
+              </nav>
+            </div>
 
             <div className="flex items-center gap-3">
-              <button
+              <MagneticNavButton
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 aria-label="打开色卡"
@@ -288,14 +319,14 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
               >
                 <Palette size={13} strokeWidth={1.7} />
                 <span className="hidden sm:inline">色卡</span>
-              </button>
+              </MagneticNavButton>
               <span className="hidden h-1 w-14 overflow-hidden rounded-full bg-white/20 sm:block">
                 <span
                   className="block h-full w-full origin-left rounded-full bg-[rgb(var(--copper))]/75 transition-transform duration-500 ease-weave"
                   style={{ transform: `scaleX(${(index + 1) / SECTIONS.length})` }}
                 />
               </span>
-              <span className="font-mono text-micro tabular-nums text-[rgb(var(--paper))]/70">
+              <span className="font-sans text-micro tabular-nums text-[rgb(var(--paper))]/70">
                 {String(index + 1).padStart(2, '0')}
                 <span className="mx-1 text-[rgb(var(--paper))]/35">/</span>
                 {String(SECTIONS.length).padStart(2, '0')}
@@ -336,7 +367,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
             <div className="flex items-center justify-between gap-2">
               {user && !user.guest ? (
                 <div className="flex items-center gap-2.5 pr-1">
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 font-mono text-micro text-[rgb(var(--paper))]/70">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 font-sans text-micro text-[rgb(var(--paper))]/70">
                     {user.handle.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="max-w-[7rem] truncate text-small text-[rgb(var(--paper))]/80">
@@ -384,7 +415,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                       <motion.span
                         layoutId="intro-pager-active"
                         className="h-1.5 w-5 rounded-full bg-[rgb(var(--copper))]"
-                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        transition={SPRING_NAV}
                       />
                     ) : (
                       <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--paper))]/30 transition-colors duration-300 group-hover:bg-[rgb(var(--paper))]/70" />
@@ -415,7 +446,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
                 <span className="hidden text-micro tracking-wide text-[rgb(var(--paper))]/55 lg:inline">
                   {SECTIONS[index].label}
                 </span>
-                {index > 0 ? (
+                {index === SECTIONS.length - 1 ? (
                   <Button
                     variant="primary"
                     size="sm"

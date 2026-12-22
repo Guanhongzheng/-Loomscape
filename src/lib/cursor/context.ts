@@ -6,6 +6,8 @@
  * never read, and the cursor's own UI is ignored.
  */
 
+import { clamp, isVisibleElement } from './dom';
+
 export type CursorTargetKind =
   | 'text'
   | 'selection'
@@ -123,13 +125,6 @@ function isCursorUi(element: Element | null): boolean {
   return Boolean(element?.closest(CURSOR_UI));
 }
 
-function visible(element: Element | null): element is HTMLElement {
-  if (!(element instanceof HTMLElement)) return false;
-  const rect = element.getBoundingClientRect();
-  const style = window.getComputedStyle(element);
-  return rect.width > 2 && rect.height > 2 && style.visibility !== 'hidden' && style.display !== 'none';
-}
-
 function elementLabel(element: HTMLElement, fallback: string): string {
   return (
     element.getAttribute('data-cursor-label')?.trim() ||
@@ -193,7 +188,7 @@ function parseTable(table: HTMLTableElement): CursorTarget {
   const matrix = rowElements
     .map((row) =>
       Array.from(row.querySelectorAll('th, td'))
-        .filter(visible)
+        .filter(isVisibleElement)
         .map((cell) => normaliseText((cell as HTMLElement).innerText).slice(0, 200)),
     )
     .filter((row) => row.length > 0);
@@ -395,10 +390,6 @@ function elementAtPoint(x: number, y: number): Element | null {
   return document.elementFromPoint(clamp(x, 0, window.innerWidth - 1), clamp(y, 0, window.innerHeight - 1));
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
 export function readSpecificTargetAtCoordinates(x: number, y: number): CursorTarget | null {
   return targetFromElement(elementAtPoint(x, y));
 }
@@ -454,7 +445,7 @@ export function readRegionTarget(rect: { left: number; top: number; right: numbe
     `${IMAGE_SELECTOR}, table, video, [data-cursor-kind="story-node"]`,
   );
   for (const candidate of candidates) {
-    if (!visible(candidate) || isCursorUi(candidate)) continue;
+    if (!isVisibleElement(candidate) || isCursorUi(candidate)) continue;
     if (intersects(region, candidate.getBoundingClientRect())) {
       add(targetFromElement(candidate));
     }
@@ -490,7 +481,7 @@ export function readFocusedTarget(): CursorTarget | null {
     active === document.body ||
     active === document.documentElement ||
     isCursorUi(active) ||
-    !visible(active)
+    !isVisibleElement(active)
   ) {
     return null;
   }

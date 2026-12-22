@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { LayoutGroup } from 'framer-motion';
 import {
   Check,
   ChevronDown,
@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { InPlaceExpand } from '@/components/ui/in-place-expand';
+import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { SpotlightRing } from '@/components/ui/spotlight';
 import { Input, Select, Textarea } from '@/components/ui/field';
 import { Segmented, Switch } from '@/components/ui/controls';
@@ -168,6 +170,10 @@ const SETTINGS_GROUPS = [
   },
 ];
 
+const SETTINGS_SECTION_IDS = SETTINGS_GROUPS.flatMap((group) =>
+  group.items.map((item) => item.id),
+);
+
 export default function SettingsPage() {
   const { user, logout } = useAuth();
   const endpoints = useEndpoints((state) => state.endpoints);
@@ -187,7 +193,6 @@ export default function SettingsPage() {
   const [editingMemoryText, setEditingMemoryText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
-  const reduceMotion = useReducedMotion();
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const [wipeOpen, setWipeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -201,6 +206,7 @@ export default function SettingsPage() {
   // Collapsed by default: three four-field forms on one screen was the main
   // reason this page read as a wall of inputs.
   const [openChannel, setOpenChannel] = useState<Channel | null>(null);
+  const [activeSetting, setActiveSetting] = useState(SETTINGS_SECTION_IDS[0] ?? 'appearance');
 
   useEffect(() => {
     setDrafts(endpoints);
@@ -210,6 +216,15 @@ export default function SettingsPage() {
     readMemoryPrefs().then((prefs) => {
       setMemoryEnabled(prefs.enabled);
       setDepth(prefs.depth);
+    });
+  }, []);
+
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!SETTINGS_SECTION_IDS.includes(hash)) return;
+    setActiveSetting(hash);
+    window.requestAnimationFrame(() => {
+      document.getElementById(hash)?.scrollIntoView({ block: 'start' });
     });
   }, []);
 
@@ -431,8 +446,10 @@ export default function SettingsPage() {
   };
 
   /** The workbench scrolls inside <main>, not the document. */
-  const jump = (id: string) =>
+  const jump = (id: string) => {
+    setActiveSetting(id);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div>
@@ -451,6 +468,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="设置分区" className="hidden xl:block xl:h-full">
           <div className="sticky top-4 flex flex-col gap-5 rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+            <LayoutGroup id="settings-nav">
             {SETTINGS_GROUPS.map((group) => {
               const Icon = group.icon;
               return (
@@ -469,15 +487,25 @@ export default function SettingsPage() {
                         key={item.id}
                         type="button"
                         onClick={() => jump(item.id)}
-                        className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-small text-muted transition-colors hover:bg-[rgb(var(--sunken))]/55 hover:text-ink"
+                        aria-current={activeSetting === item.id ? 'location' : undefined}
+                        className={cn(
+                          'relative flex w-full items-center overflow-hidden rounded-control px-2.5 py-2 text-left text-small transition-colors',
+                          activeSetting === item.id
+                            ? 'font-medium text-[rgb(var(--surface))]'
+                            : 'text-muted hover:bg-[rgb(var(--sunken))]/55 hover:text-ink',
+                        )}
                       >
-                        {item.label}
+                        {activeSetting === item.id ? (
+                          <NavActivePill layoutId="settings-nav-active" />
+                        ) : null}
+                        <span className="relative z-10">{item.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
               );
             })}
+            </LayoutGroup>
           </div>
         </nav>
 
@@ -534,6 +562,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => setOpenChannel(open ? null : channel.id)}
                     aria-expanded={open}
+                    aria-controls={`endpoint-panel-${channel.id}`}
                     className="flex w-full items-center gap-3 py-3 text-left"
                   >
                     <span className="w-10 shrink-0 text-section text-ink/90">{channel.title}</span>
@@ -555,7 +584,7 @@ export default function SettingsPage() {
                     />
                   </button>
 
-                  {open ? (
+                  <InPlaceExpand open={open} id={`endpoint-panel-${channel.id}`}>
                     <div className="pb-5 sm:pl-[52px]">
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
@@ -634,7 +663,7 @@ export default function SettingsPage() {
                         </Button>
                       </div>
                     </div>
-                  ) : null}
+                  </InPlaceExpand>
                 </div>
               );
             })}
@@ -838,39 +867,24 @@ export default function SettingsPage() {
                         </button>
                       </div>
 
-                      <AnimatePresence initial={false}>
-                        {expandedMemoryId === memory.id ? (
-                          <motion.div
-                            key="details"
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={
-                              reduceMotion
-                                ? { duration: 0 }
-                                : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
-                            }
-                            className="overflow-hidden"
-                          >
-                            <div
-                              id={`memory-detail-${memory.id}`}
-                              className="border-t border-[rgb(var(--line))]/50 px-2.5 pb-2.5 pt-2"
-                            >
-                              <p className="whitespace-pre-wrap break-words text-small leading-relaxed text-ink/80">
-                                {memory.text}
-                              </p>
-                              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-micro text-muted/60">
-                                <span>{memoryKindLabel(memory)}</span>
-                                {memory.source?.docTitle ? (
-                                  <span>《{memory.source.docTitle}》</span>
-                                ) : null}
-                                {memory.pinned ? <span>已固定</span> : null}
-                                <span>{new Date(memory.createdAt).toLocaleString('zh-CN')}</span>
-                              </div>
-                            </div>
-                          </motion.div>
-                        ) : null}
-                      </AnimatePresence>
+                      <InPlaceExpand
+                        open={expandedMemoryId === memory.id}
+                        id={`memory-detail-${memory.id}`}
+                      >
+                        <div className="border-t border-[rgb(var(--line))]/50 px-2.5 pb-2.5 pt-2">
+                          <p className="whitespace-pre-wrap break-words text-small leading-relaxed text-ink/80">
+                            {memory.text}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-micro text-muted/60">
+                            <span>{memoryKindLabel(memory)}</span>
+                            {memory.source?.docTitle ? (
+                              <span>《{memory.source.docTitle}》</span>
+                            ) : null}
+                            {memory.pinned ? <span>已固定</span> : null}
+                            <span>{new Date(memory.createdAt).toLocaleString('zh-CN')}</span>
+                          </div>
+                        </div>
+                      </InPlaceExpand>
                       <SpotlightRing />
                     </div>
                   ),

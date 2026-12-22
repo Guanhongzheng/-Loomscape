@@ -15,12 +15,23 @@ describe('createShakeDetector', () => {
     expect(shake(detector, [100, 140, 100, 140, 100])).toBe(true);
   });
 
+  it('ignores a short two-reversal wave', () => {
+    const detector = createShakeDetector();
+    expect(shake(detector, [100, 140, 100, 140])).toBe(false);
+  });
+
+  it('counts reversals from an explicitly armed resting position', () => {
+    const detector = createShakeDetector();
+    detector.arm(100, 0);
+    expect(shake(detector, [100, 140, 100, 140, 100])).toBe(true);
+  });
+
   it('ignores tiny jitter', () => {
     const detector = createShakeDetector();
     expect(shake(detector, [100, 103, 100, 103, 100, 103, 100])).toBe(false);
   });
 
-  it('ignores deliberate-looking motion below the larger segment threshold', () => {
+  it('ignores deliberate-looking motion below the segment threshold', () => {
     const detector = createShakeDetector();
     expect(shake(detector, [100, 112, 100, 112, 100, 112, 100])).toBe(false);
   });
@@ -41,9 +52,9 @@ describe('createShakeDetector', () => {
 
   it('cools down after firing', () => {
     const detector = createShakeDetector();
-    expect(shake(detector, [100, 140, 100, 140, 100])).toBe(true);
-    expect(shake(detector, [100, 140, 100, 140, 100], 100)).toBe(false);
-    expect(shake(detector, [100, 140, 100, 140, 100], 1400)).toBe(true);
+    expect(shake(detector, [100, 140, 100, 140, 100, 140])).toBe(true);
+    expect(shake(detector, [100, 140, 100, 140, 100, 140], 100)).toBe(false);
+    expect(shake(detector, [100, 140, 100, 140, 100, 140], 1400)).toBe(true);
   });
 
   it('reset clears partial movement', () => {

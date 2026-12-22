@@ -1,14 +1,31 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import {
+  WEAVE_VSYNC_FALLBACK,
+  deviceWeaveMaxDpr,
+  initialWeaveDpr,
+  nextWeaveDpr,
+} from '@/lib/weave-quality';
 
 /**
  * A field of threads deformed in the vertex shader. It is the only 3D element
  * on the entry page, and it is built with raw three.js so the bundle stays
  * small and the render loop stays predictable.
  */
-export function WeaveCanvas({ className }: { className?: string }) {
+export function WeaveCanvas({
+  className,
+  paging = false,
+}: {
+  className?: string;
+  paging?: boolean;
+}) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const pagingRef = useRef(paging);
+
+  useEffect(() => {
+    pagingRef.current = paging;
+  }, [paging]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -35,12 +52,24 @@ export function WeaveCanvas({ className }: { className?: string }) {
         return;
       }
 
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setClearAlpha(0);
       host.appendChild(renderer.domElement);
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
+
+      const cores = navigator.hardwareConcurrency || 4;
+      const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+      let baseDpr = Math.max(1, window.devicePixelRatio || 1);
+      let maxDpr = deviceWeaveMaxDpr({ deviceDpr: baseDpr, cores, memory });
+      let dprCap = initialWeaveDpr(maxDpr);
+
+      const applyDpr = () => {
+        renderer.setPixelRatio(Math.min(baseDpr, dprCap));
+        host.dataset.dpr = renderer.getPixelRatio().toFixed(2);
+        host.dataset.dprMax = maxDpr.toFixed(2);
+      };
+      applyDpr();
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
@@ -189,6 +218,13 @@ export function WeaveCanvas({ className }: { className?: string }) {
       };
 
       const resize = () => {
+        const nextBaseDpr = Math.max(1, window.devicePixelRatio || 1);
+        if (nextBaseDpr !== baseDpr) {
+          baseDpr = nextBaseDpr;
+          maxDpr = deviceWeaveMaxDpr({ deviceDpr: baseDpr, cores, memory });
+          dprCap = Math.min(dprCap, maxDpr);
+          applyDpr();
+        }
         const width = host.clientWidth || 1;
         const height = host.clientHeight || 1;
         renderer.setSize(width, height, false);
@@ -206,8 +242,60 @@ export function WeaveCanvas({ className }: { className?: string }) {
         renderer.render(scene, camera);
       };
 
-      const loop = () => {
+      const FRAME_WINDOW = 60;
+      const PAGE_FRAME_INTERVAL = 1000 / 30;
+      let frameAccumulator = 0;
+      let frameSamples = 0;
+      let lastFrameAt = 0;
+      let lastRenderAt = 0;
+      let vsyncMs = WEAVE_VSYNC_FALLBACK;
+      let lastDownAt = -Infinity;
+      let lastUpAt = -Infinity;
+
+      const adjustQuality = (now: number) => {
+        if (frameSamples < FRAME_WINDOW) return;
+        const average = frameAccumulator / frameSamples;
+        frameAccumulator = 0;
+        frameSamples = 0;
+        const next = nextWeaveDpr(dprCap, maxDpr, average, vsyncMs);
+        if (next === dprCap) return;
+        if (next < dprCap) {
+          if (now - lastDownAt < 1200) return;
+          lastDownAt = now;
+          lastUpAt = now;
+        } else {
+          if (now - lastUpAt < 8000) return;
+          lastUpAt = now;
+          lastDownAt = now;
+        }
+        dprCap = next;
+        applyDpr();
+      };
+
+      const loop = (now: number) => {
+        if (pagingRef.current) {
+          lastFrameAt = 0;
+          frameAccumulator = 0;
+          frameSamples = 0;
+          if (now - lastRenderAt >= PAGE_FRAME_INTERVAL) {
+            lastRenderAt = now;
+            render();
+          }
+          frame = requestAnimationFrame(loop);
+          return;
+        }
+
+        if (lastFrameAt > 0) {
+          const delta = now - lastFrameAt;
+          if (delta > 4 && delta < 120) {
+            vsyncMs = Math.min(vsyncMs, delta);
+            frameAccumulator += delta;
+            frameSamples += 1;
+          }
+        }
+        lastFrameAt = now;
         render();
+        adjustQuality(now);
         frame = requestAnimationFrame(loop);
       };
 
@@ -220,6 +308,10 @@ export function WeaveCanvas({ className }: { className?: string }) {
         if (document.hidden) {
           cancelAnimationFrame(frame);
         } else if (!reduceMotion) {
+          lastFrameAt = 0;
+          lastRenderAt = 0;
+          frameAccumulator = 0;
+          frameSamples = 0;
           frame = requestAnimationFrame(loop);
         }
       };
@@ -229,7 +321,7 @@ export function WeaveCanvas({ className }: { className?: string }) {
         pointer.set(0.15, 0.1);
         render();
       } else {
-        loop();
+        frame = requestAnimationFrame(loop);
       }
 
       cleanup = () => {

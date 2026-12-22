@@ -202,7 +202,7 @@ export function AuthDialog({
         <>
           <div className="mt-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-[rgb(var(--line))]" />
-            <span className="font-mono text-micro uppercase tracking-[0.25em] text-muted/70">
+            <span className="font-sans text-micro uppercase tracking-[0.25em] text-muted/70">
               或
             </span>
             <span className="h-px flex-1 bg-[rgb(var(--line))]" />

@@ -13,16 +13,31 @@ export function SpotlightTracker() {
 
     let frame = 0;
     let last: PointerEvent | null = null;
+    let active: HTMLElement | null = null;
+
+    const activate = (next: HTMLElement | null) => {
+      if (active === next) return;
+      active?.removeAttribute('data-spotlight-active');
+      active = next;
+      if (active) active.setAttribute('data-spotlight-active', '');
+    };
 
     const apply = () => {
       frame = 0;
       const event = last;
       last = null;
       if (!event) return;
-      if (document.documentElement.dataset.lowPower === 'true') return;
-      if (!(event.target instanceof Element)) return;
+      if (document.documentElement.dataset.lowPower === 'true') {
+        activate(null);
+        return;
+      }
+      if (!(event.target instanceof Element)) {
+        activate(null);
+        return;
+      }
 
       const card = event.target.closest<HTMLElement>('[data-spotlight]');
+      activate(card);
       if (!card) return;
       const rect = card.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -37,11 +52,18 @@ export function SpotlightTracker() {
       if (!frame) frame = window.requestAnimationFrame(apply);
     };
 
+    const clearActive = () => activate(null);
+
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onMove, { passive: true });
+    window.addEventListener('blur', clearActive);
+    document.documentElement.addEventListener('pointerleave', clearActive);
     return () => {
+      activate(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onMove);
+      window.removeEventListener('blur', clearActive);
+      document.documentElement.removeEventListener('pointerleave', clearActive);
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);

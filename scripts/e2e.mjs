@@ -304,6 +304,35 @@ async function run() {
       .then((value) => Number(value ?? -1));
   check('介绍页初始分区', (await introIndex()) === 0, `index=${await introIndex()}`);
 
+  const topNav = await page.evaluate(() => {
+    const nav = document.querySelector('header nav[data-spotlight]');
+    return {
+      spotlight: Boolean(nav),
+      ring: Boolean(nav?.querySelector('.spotlight-ring')),
+      buttons: nav?.querySelectorAll('button').length ?? 0,
+    };
+  });
+  check(
+    '首页顶部导航带卡片追光',
+    topNav.spotlight && topNav.ring && topNav.buttons >= 5,
+    JSON.stringify(topNav),
+  );
+  const topNavButton = page.locator('header nav[data-spotlight] button').first();
+  const topNavBox = await topNavButton.boundingBox();
+  if (topNavBox) {
+    await page.mouse.move(
+      topNavBox.x + topNavBox.width * 0.8,
+      topNavBox.y + topNavBox.height * 0.8,
+    );
+    await page.waitForTimeout(180);
+  }
+  const topNavMagnetic = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('header nav[data-spotlight] button')).some(
+      (button) => Boolean(button.style.transform),
+    ),
+  );
+  check('首页顶部导航按钮可磁吸', topNavMagnetic);
+
   const tourCategories = await Promise.all(
     ['创作', '对话', '社交', '光标'].map((label) =>
       page.getByRole('button', { name: label, exact: true }).count(),
@@ -321,6 +350,10 @@ async function run() {
     () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '2',
   );
   check('介绍页顶部导航可点击', (await introIndex()) === 2);
+  check(
+    '底栏非末页不显示进入工作台',
+    (await page.locator('[data-intro-chrome="pager"]').getByRole('button', { name: /进入工作台/ }).count()) === 0,
+  );
 
   // The cover is slide 0, so the tour now sits at 1–4. "对话" is the third
   // section (index 2); the arrows must move relative to that, not to the cover.
@@ -341,6 +374,10 @@ async function run() {
     () => document.querySelector('[data-intro-index]')?.getAttribute('data-intro-index') === '4',
   );
   check('介绍页底部分页点可点击', (await introIndex()) === 4);
+  check(
+    '底栏最后一页显示进入工作台',
+    (await page.locator('[data-intro-chrome="pager"]').getByRole('button', { name: /进入工作台/ }).count()) === 1,
+  );
 
   await page.getByRole('button', { name: '前往首页' }).click();
   await page.waitForFunction(
@@ -985,6 +1022,25 @@ async function run() {
   );
 
   await cursorPage.mouse.move(700, 380);
+  // The cursor has to dwell for half a second before the shake gesture is armed.
+  await cursorPage.waitForTimeout(600);
+  const cursorReady = await cursorPage.evaluate(() => {
+    const pointer = document.querySelector('.cursor-mode-pointer');
+    const path = pointer?.querySelector('.cursor-mode-pointer__arrow path');
+    const aura = pointer?.querySelector('.cursor-mode-pointer__aura');
+    return {
+      ready: pointer?.getAttribute('data-ready'),
+      fill: path ? getComputedStyle(path).fill : '',
+      glow: aura ? Number.parseFloat(getComputedStyle(aura).opacity) : 0,
+    };
+  });
+  check(
+    '停留半秒后光标泛光待命',
+    cursorReady.ready === 'true' &&
+      cursorReady.fill.includes('cursor-ivory-fill') &&
+      cursorReady.glow > 0.05,
+    JSON.stringify(cursorReady),
+  );
   for (const x of [760, 700, 760, 700, 760]) {
     await cursorPage.mouse.move(x, 380);
     await cursorPage.waitForTimeout(55);
@@ -994,7 +1050,7 @@ async function run() {
     menu: Boolean(document.querySelector('.cursor-mode-menu')),
     positioned: document.querySelector('.cursor-mode-menu')?.classList.contains('is-positioned'),
   }));
-  check('晃动鼠标打开页内 AI 菜单', shakeState.menu && shakeState.positioned, JSON.stringify(shakeState));
+  check('停留后晃动鼠标打开页内 AI 菜单', shakeState.menu && shakeState.positioned, JSON.stringify(shakeState));
   const layerState = await cursorPage.evaluate(() => {
     const pointer = document.querySelector('.cursor-mode-pointer');
     const menu = document.querySelector('.cursor-mode-menu');

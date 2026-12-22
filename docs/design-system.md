@@ -16,6 +16,8 @@
 - 深色工作台使用 `neu` / `neu-sm` / `neu-inset` 三档表面。卡片不要再叠加多层 `backdrop-blur`；外壳的主区域已经不使用额外模糊。
 - 正文和重要标签必须使用 `--ink` 或 `--muted` 的实色，不依赖低透明度的 `text-white/30` 一类颜色表达信息。状态色只做点缀，不能是唯一的信息载体。
 - 新增颜色先考虑 palette token，不要硬编码新的紫/灰/米色。
+- 首页导览的浅色预览卡使用 `intro-stage` / `intro-paper` 的多层色卡渐变和 `backdrop-filter` 霜面；主卡片模糊上限 18px、暗色壳 16px，内层小卡不再叠加 blur；内部白玻璃由 `.intro-palette` 映射到当前色卡的 `--surface`、`--sunken`、`--line`，并叠加 accent→copper 方向渐变；不要再写死浅紫、米白或白色透明度。
+- 导览卡片统一加 `data-spotlight` 与 `SpotlightRing`。嵌套卡片只允许距离指针最近的那张进入 `data-spotlight-active`，避免外层与内层同时出现追光。
 
 ## 字体层级
 
@@ -39,6 +41,8 @@
 - 主要信息至少使用 `text-body`；`text-meta` 用于补充信息，`text-micro` 只用于计数徽标或装饰性代码。
 - 不在普通工作台界面新增 `text-[Npx]`；确需特殊尺寸时先补充到上面的 scale。
 - 字体族：中文界面正文使用 YaHei 栈；`font-mono` 只用于 ID、时间、代码、数字对齐，不再用于整段说明或按钮标签。
+- 首页导览统一使用 house sans：英文眉题、页码、标签和数字不再切换 `font-mono` / `font-serif`，层级只靠字号、字重和色彩。
+- 导览卡位于霜面之上，二级文字使用实色或至少 84% 不透明度，不能再用 `paper/40` 一类低对比装饰值承载说明。
 - 深色和浅色界面使用同一套层级。不要因为换色卡而改变字号层级。
 
 ## 间距
@@ -132,8 +136,13 @@
 - `prefers-reduced-motion` 与低功耗模式会关闭装饰性动画；组件里的 Framer Motion 过渡也要读取 `useReducedMotion()`。
 - 不新增持续循环动画；装饰性的 3D/光效放在首页和低功耗开关之外。
 - 卡片追光只描边、不铺满卡面：指针位置写入 `--spot-x/--spot-y`，边缘高光由径向渐变和矩形遮罩生成；触控设备与低功耗模式不启用。
-- 磁吸按钮只作用于共用 `Button`/`ButtonLink`：最大位移 6px，按下缩至 0.96，松开由弹簧回到原位；减少动效时关闭位移和按压缩放。实现见 `src/components/ui/magnetic.ts` 与 `src/lib/magnetic.ts`。
-- 原位展开用于记忆卡：详情从卡片当前行高展开，关闭时回到原始高度；减少动效时立即切换，不播放高度过渡。
+- 磁吸按钮作用于共用 `Button`/`ButtonLink` 以及首页顶部导航标签按钮：最大位移 6px，按下缩至 0.96，松开由弹簧回到原位；减少动效时关闭位移和按压缩放。实现见 `src/components/ui/magnetic.ts` 与 `src/lib/magnetic.ts`。
+- 首页顶部导航居中标签栏使用 `data-spotlight` 与 `SpotlightRing`；首页底栏只在最后一页显示“进入工作台”，其他页保留翻阅提示。
+- 原位展开统一由 `InPlaceExpand` 提供：记忆卡详情、外部端点配置、AI 光标模型选择器都从触发行高度展开；关闭时回到原始高度，减少动效时立即切换。
+- 桌面左侧主导航、设置分区导航和移动端底栏共用 `NavActivePill` 的共享 layoutId 指示；滚动容器加 `layoutScroll`，跨分组切换时保持连续滑动。
+- 首页 WebGL 织线使用动态 DPR 上限：按 CPU / 内存给出 1–2x 上限，再根据帧节奏在 1x–上限之间按 0.25 步进调整；翻页期间背景渲染限制到 30fps，页面不可见时暂停。
+- AI 光标晃动阈值：先让光标停留约 0.5 秒（箭头保持默认配色，只增加泛光待命），再以至少 16px 的反向段晃动 3 次才会打开菜单；低于这个幅度、没有停留或离开停留区域都会重新计时。
+- AI 光标菜单只保留当前目标、有效动作、模型和输入框；默认提示不再重复显示，底部快捷键提示合并为“高级设置 / 完整对话 / 退出”。
 
 ## 可访问性检查表
 
@@ -157,7 +166,12 @@
 | Form fields | `src/components/ui/field.tsx` |
 | Segmented / Switch / Slider | `src/components/ui/controls.tsx` |
 | 卡片追光 | `src/components/ui/spotlight.tsx` |
+| 原位展开 | `src/components/ui/in-place-expand.tsx` |
+| 导航滑动指示 | `src/components/ui/nav-active-pill.tsx` |
 | 磁吸按钮 | `src/components/ui/magnetic.ts` + `src/lib/magnetic.ts` |
+| 导览动态 DPR | `src/lib/weave-quality.ts` + `src/components/intro/weave-canvas.tsx` |
+| 光标晃动门控 | `src/lib/cursor/shake-gate.ts` + `src/lib/cursor/shake.ts` |
+| 共享动效预设 | `src/lib/motion.ts` |
 | 运行状态词 | `src/lib/runtime-status.ts` |
 
 新增组件前先确认是否已有对应的标准组件；如果必须新增，沿用上面的 token、间距、圆角和焦点规则。

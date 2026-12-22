@@ -20,7 +20,9 @@ import {
   Video,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { EASE_WEAVE } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
+import { SpotlightRing } from '@/components/ui/spotlight';
 import { cn } from '@/lib/cn';
 import { HomePreview } from './home-preview';
 
@@ -38,13 +40,13 @@ const enter = {
   show: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: 0.06 * i, duration: 0.7, ease: [0.22, 1, 0.36, 1] },
+    transition: { delay: 0.06 * i, duration: 0.7, ease: EASE_WEAVE },
   }),
 };
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 font-mono text-micro uppercase tracking-[0.28em] text-[rgb(var(--copper))]/75">
+    <div className="flex items-center gap-3 font-sans text-micro uppercase tracking-[0.28em] text-[rgb(var(--copper))]/75">
       <span className="h-px w-8 bg-[rgb(var(--copper))]/30" />
       {children}
     </div>
@@ -57,7 +59,7 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
  * editor, a wide conversation, a two-sided social boundary, and a spotlight.
  */
 const STAGE_BASE =
-  'intro-stage grain relative flex w-full flex-col justify-start overflow-hidden rounded-[34px] border border-white/75 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_30px_70px_-46px_rgba(61,54,72,0.42)] backdrop-blur-2xl';
+  'intro-stage intro-palette grain relative flex w-full flex-col justify-start overflow-hidden rounded-[34px] border border-[rgb(var(--line))]/70 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_30px_70px_-46px_rgba(0,0,0,0.55)]';
 const STAGE_TALL = cn(STAGE_BASE, 'md:min-h-[clamp(460px,58vh,620px)]');
 const STAGE_WIDE = cn(STAGE_BASE, 'md:min-h-[clamp(360px,46vh,470px)]');
 const SLIDE_COLUMN = 'relative mx-auto flex min-h-full w-full max-w-[1200px] flex-col justify-center px-4 md:px-0';
@@ -84,14 +86,14 @@ function TextPane() {
     <>
       <div className="flex items-baseline justify-between">
         <span className="text-body font-semibold text-ink">城市夜晚 · 提纲</span>
-        <span className="font-mono text-micro uppercase tracking-[0.18em] text-muted/70">
+        <span className="font-sans text-micro uppercase tracking-[0.18em] text-muted/70">
           draft
         </span>
       </div>
       <ul className="mt-3 space-y-2.5">
         {DRAFT_LINES.map((line, i) => (
           <li key={line} className="flex items-start gap-1.5 text-small leading-snug text-ink/75">
-            <span className="font-mono text-micro text-[rgb(var(--copper))]/70">{i + 1}.</span>
+            <span className="font-sans text-micro text-[rgb(var(--copper))]/70">{i + 1}.</span>
             {line}
           </li>
         ))}
@@ -143,7 +145,7 @@ export function SlideHero() {
                 className="block"
                 initial={reduceMotion ? false : { y: '108%' }}
                 animate={{ y: 0 }}
-                transition={{ delay: 0.12, duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ delay: 0.12, duration: 0.85, ease: EASE_WEAVE }}
               >
                 五个工具，
               </motion.span>
@@ -153,7 +155,7 @@ export function SlideHero() {
                 className="block"
                 initial={reduceMotion ? false : { y: '108%' }}
                 animate={{ y: 0 }}
-                transition={{ delay: 0.22, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ delay: 0.22, duration: 0.9, ease: EASE_WEAVE }}
               >
                 一个页面。
               </motion.span>
@@ -164,7 +166,7 @@ export function SlideHero() {
             aria-hidden="true"
             initial={reduceMotion ? false : { scaleX: 0 }}
             animate={{ scaleX: 1 }}
-            transition={{ delay: 1.02, duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ delay: 1.02, duration: 0.75, ease: EASE_WEAVE }}
             className="mt-5 block h-[3px] w-16 origin-left rounded-full bg-[rgb(var(--copper))]/70 md:ml-auto md:origin-right"
           />
         </div>
@@ -182,7 +184,7 @@ export function SlideHero() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-5 -bottom-3 top-4 rotate-[-1.6deg] rounded-[34px] border border-white/10 bg-white/[0.05] shadow-[0_30px_70px_-50px_rgba(0,0,0,0.8)]"
         />
-        <div className={cn(STAGE_TALL, 'relative z-10 md:rotate-[0.7deg]')}>
+        <div data-spotlight="" className={cn(STAGE_TALL, 'relative z-10')}>
           <div className="grain relative flex min-h-0 flex-1 flex-col overflow-hidden p-1">
             <div className="flex items-center gap-2 px-2 py-1.5">
               <span className="flex items-center gap-1.5">
@@ -190,12 +192,15 @@ export function SlideHero() {
                   <span key={dot} className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--line))]" />
                 ))}
               </span>
-              <span className="ml-1 font-mono text-micro tracking-wide text-muted/75">
+              <span className="ml-1 font-sans text-micro tracking-wide text-muted/75">
                 loomscape / create
               </span>
             </div>
 
-            <div className="mt-2 flex items-center gap-0.5 rounded-control border border-white/50 bg-[rgb(var(--ink))]/[0.055] p-1.5 backdrop-blur-sm">
+            <div
+              data-spotlight=""
+              className="mt-2 flex items-center gap-0.5 rounded-control border border-white/50 bg-[rgb(var(--ink))]/[0.055] p-1.5"
+            >
               {TOOLS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -204,7 +209,7 @@ export function SlideHero() {
                     className={cn(
                       'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-1 py-2',
                       item.active
-                        ? 'bg-white/92 text-ink shadow-[var(--shadow-neu-sm)] backdrop-blur-sm'
+                        ? 'bg-white/92 text-ink shadow-[var(--shadow-neu-sm)]'
                         : 'text-ink/55',
                     )}
                   >
@@ -213,17 +218,19 @@ export function SlideHero() {
                   </span>
                 );
               })}
+              <SpotlightRing />
             </div>
 
             <div className="mt-3 flex min-h-0 flex-1 flex-col rounded-control p-4">
               <TextPane />
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-3 px-2 pb-1 font-mono text-micro tracking-wide text-muted/80">
+            <div className="mt-2 flex items-center justify-between gap-3 px-2 pb-1 font-sans text-micro tracking-wide text-muted/80">
               <span className="uppercase tracking-[0.18em] text-muted/55">text</span>
               <span className="shrink-0 text-muted/45">1,280 字 · 3 段</span>
             </div>
           </div>
+          <SpotlightRing />
         </div>
       </motion.div>
     </div>
@@ -254,7 +261,7 @@ export function SlideCapabilities() {
   const [active, setActive] = useState<number | null>(null);
   const citation = (index: number) =>
     cn(
-      'ml-0.5 rounded px-0.5 font-mono text-micro transition-colors duration-150',
+      'ml-0.5 rounded px-0.5 font-sans text-micro transition-colors duration-150',
       active === index
         ? 'bg-[rgb(var(--accent))]/15 text-[rgb(var(--accent))]'
         : 'text-[rgb(var(--accent))]/70',
@@ -273,6 +280,7 @@ export function SlideCapabilities() {
 
       <div
         data-slide-reveal="capability-answer"
+        data-spotlight=""
         className={cn(STAGE_WIDE, 'mx-auto max-w-[1000px]')}
       >
         <div className="grain relative flex min-h-0 flex-1 flex-col overflow-hidden p-1">
@@ -283,11 +291,11 @@ export function SlideCapabilities() {
                   <span key={dot} className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--line))]" />
                 ))}
               </span>
-              <span className="ml-1 font-mono text-micro tracking-wide text-muted/75">
+              <span className="ml-1 font-sans text-micro tracking-wide text-muted/75">
                 loomscape / chat
               </span>
             </div>
-            <span className="flex items-center gap-1.5 rounded-full border border-white/60 bg-white/45 px-2 py-0.5 font-mono text-micro uppercase tracking-[0.12em] text-[rgb(var(--accent))]">
+            <span className="flex items-center gap-1.5 rounded-full border border-white/60 bg-white/45 px-2 py-0.5 font-sans text-micro uppercase tracking-[0.12em] text-[rgb(var(--accent))]">
               <span className="h-1 w-1 rounded-full bg-[#4d7a5c]" />
               cited
             </span>
@@ -296,22 +304,26 @@ export function SlideCapabilities() {
           <div className="mt-2 grid min-h-0 flex-1 grid-cols-1 gap-4 p-2 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] sm:gap-6">
             <div className="flex min-w-0 flex-col">
               <div className="flex items-start gap-2.5">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--ink))]/[0.07] font-mono text-micro text-ink/70">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--ink))]/[0.07] font-sans text-micro text-ink/70">
                   你
                 </span>
-                <p className="rounded-card rounded-tl-md border border-white/60 bg-white/55 px-3.5 py-2.5 text-small leading-relaxed text-ink/85">
+                <p
+                  data-spotlight=""
+                  className="rounded-card rounded-tl-md border border-white/60 bg-white/55 px-3.5 py-2.5 text-small leading-relaxed text-ink/85"
+                >
                   预算砍了 30%，巡检方案怎么调？
+                  <SpotlightRing />
                 </p>
               </div>
 
               <div className="mt-4 flex items-center gap-2 pl-1">
                 <span className="h-2.5 w-px bg-[rgb(var(--line))]" />
-                <span className="font-mono text-micro uppercase tracking-[0.2em] text-muted/45">
+                <span className="font-sans text-micro uppercase tracking-[0.2em] text-muted/45">
                   retrieve
                 </span>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-2 pl-1 font-mono text-micro text-muted/75">
+              <div className="mt-1 flex flex-wrap items-center gap-2 pl-1 font-sans text-micro text-muted/75">
                 <span>资料 8 段</span>
                 <ArrowRight size={12} className="text-muted/40" />
                 <span className="font-medium text-[rgb(var(--accent))]">命中 3</span>
@@ -320,24 +332,28 @@ export function SlideCapabilities() {
               </div>
 
               <div className="mt-4 flex items-start gap-2.5">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--accent))]/12 font-mono text-micro text-[rgb(var(--accent))]">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[rgb(var(--accent))]/12 font-sans text-micro text-[rgb(var(--accent))]">
                   AI
                 </span>
-                <div className="min-w-0 flex-1 rounded-card rounded-tl-md border border-white/55 bg-white/35 px-3.5 py-2.5 text-body leading-[1.9] text-ink/85">
+                <div
+                  data-spotlight=""
+                  className="min-w-0 flex-1 rounded-card rounded-tl-md border border-white/55 bg-white/35 px-3.5 py-2.5 text-body leading-[1.9] text-ink/85"
+                >
                   先砍非核心点位，保住高频巡检
                   <sup className={citation(1)}>[1]</sup>
                   ；私域改分层，低频客户合并批次
                   <sup className={citation(2)}>[2]</sup>。
+                  <SpotlightRing />
                 </div>
               </div>
             </div>
 
             <div className="flex min-w-0 flex-col">
               <div className="flex items-center gap-2 rounded-control border border-white/55 bg-white/40 px-3 py-2">
-                <span className="font-mono text-micro uppercase tracking-[0.2em] text-muted/55">
+                <span className="font-sans text-micro uppercase tracking-[0.2em] text-muted/55">
                   sources
                 </span>
-                <span className="ml-auto font-mono text-micro text-muted/50">
+                <span className="ml-auto font-sans text-micro text-muted/50">
                   hover to trace
                 </span>
               </div>
@@ -347,6 +363,7 @@ export function SlideCapabilities() {
                   <button
                     key={source.index}
                     type="button"
+                    data-spotlight=""
                     onMouseEnter={() => setActive(source.index)}
                     onFocus={() => setActive(source.index)}
                     onMouseLeave={() => setActive(null)}
@@ -358,14 +375,14 @@ export function SlideCapabilities() {
                         'bg-white/85 opacity-100 ring-1 ring-[rgb(var(--accent))]/30',
                     )}
                   >
-                    <span className="font-mono text-micro text-[rgb(var(--accent))]">
+                    <span className="font-sans text-micro text-[rgb(var(--accent))]">
                       [{source.index}]
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-meta font-medium text-ink/80">
                         {source.name}
                       </span>
-                      <span className="mt-0.5 block truncate font-mono text-micro leading-relaxed text-muted/65">
+                      <span className="mt-0.5 block truncate font-sans text-micro leading-relaxed text-muted/65">
                         {source.snippet}
                       </span>
                     </span>
@@ -375,6 +392,7 @@ export function SlideCapabilities() {
                         source.cited ? 'bg-[#4d7a5c]' : 'bg-[rgb(var(--line))]',
                       )}
                     />
+                    <SpotlightRing />
                   </button>
                 ))}
               </div>
@@ -389,17 +407,18 @@ export function SlideCapabilities() {
                 ['1,204', '段资料库'],
               ].map(([value, label]) => (
                 <div key={label} className="flex items-baseline gap-1.5">
-                  <span className="font-mono text-section text-ink">{value}</span>
+                  <span className="font-sans text-section text-ink">{value}</span>
                   <span className="text-micro leading-tight text-muted/80">{label}</span>
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex items-center justify-between font-mono text-micro uppercase tracking-[0.16em] text-muted/45">
+            <div className="mt-3 flex items-center justify-between font-sans text-micro uppercase tracking-[0.16em] text-muted/45">
               <span>browser retrieval</span>
               <span>cited answers</span>
             </div>
           </div>
         </div>
+        <SpotlightRing />
       </div>
     </div>
   );
@@ -427,15 +446,18 @@ export function SlideSocial() {
         className="flex items-center justify-between gap-4"
       >
         <Eyebrow>03 · 社交</Eyebrow>
-        <span className="hidden font-mono text-micro uppercase tracking-[0.24em] text-[rgb(var(--paper))]/45 md:inline">
+        <span className="hidden font-sans text-micro uppercase tracking-[0.24em] text-[rgb(var(--paper))]/45 md:inline">
           local-first · cloud social
         </span>
       </div>
 
-      <div className="grid grid-cols-1 overflow-hidden rounded-[36px] border border-white/10 shadow-[0_50px_120px_-60px_rgba(0,0,0,0.9)] md:grid-cols-2">
+      <div
+        data-spotlight=""
+        className="grid grid-cols-1 overflow-hidden rounded-[36px] border border-[rgb(var(--pal-night-line))]/55 shadow-[0_50px_120px_-60px_rgba(0,0,0,0.9)] md:grid-cols-2"
+      >
         <section
           data-slide-reveal="social-local"
-          className="grain relative flex min-h-[440px] flex-col bg-[radial-gradient(130%_120%_at_0%_0%,#f6f0fb_0%,#eadff3_56%,#ded1ea_100%)] p-6 text-ink md:min-h-[470px] md:p-8"
+          className="intro-paper intro-palette grain relative flex min-h-[440px] flex-col p-6 text-ink md:min-h-[470px] md:p-8"
         >
           <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-body font-semibold">
@@ -446,7 +468,7 @@ export function SlideSocial() {
               />
               本机
             </span>
-            <span className="rounded-full border border-ink/10 bg-white/40 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.14em] text-muted/75">
+            <span className="rounded-full border border-ink/10 bg-white/40 px-2.5 py-1 font-sans text-micro uppercase tracking-[0.14em] text-muted/75">
               local-first
             </span>
           </div>
@@ -459,6 +481,7 @@ export function SlideSocial() {
             {LOCAL_ITEMS.map(({ icon: Icon, label, detail }) => (
               <div
                 key={label}
+                data-spotlight=""
                 className="flex items-center gap-3 rounded-card border border-ink/10 bg-white/40 px-3.5 py-2.5"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control border border-white/75 bg-white/65 text-[rgb(var(--accent))]">
@@ -468,15 +491,16 @@ export function SlideSocial() {
                   <span className="block text-body font-medium leading-tight text-ink/85">
                     {label}
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-micro tracking-wide text-muted/80">
+                  <span className="mt-0.5 block truncate font-sans text-micro tracking-wide text-muted/80">
                     {detail}
                   </span>
                 </span>
+                <SpotlightRing />
               </div>
             ))}
           </div>
 
-          <div className="mt-auto flex items-center justify-between border-t border-ink/10 pt-4 font-mono text-micro uppercase tracking-[0.16em] text-muted/55">
+          <div className="mt-auto flex items-center justify-between border-t border-ink/10 pt-4 font-sans text-micro uppercase tracking-[0.16em] text-muted/55">
             <span>local workspace</span>
             <span>guest ready</span>
           </div>
@@ -499,7 +523,7 @@ export function SlideSocial() {
               />
               云端账号
             </span>
-            <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-micro uppercase tracking-[0.14em] text-[rgb(var(--paper))]/70">
+            <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 font-sans text-micro uppercase tracking-[0.14em] text-[rgb(var(--paper))]/70">
               supabase
             </span>
           </div>
@@ -512,6 +536,7 @@ export function SlideSocial() {
             {CLOUD_ITEMS.map(({ icon: Icon, label, detail }) => (
               <div
                 key={label}
+                data-spotlight=""
                 className="flex items-center gap-3 rounded-card border border-white/10 bg-white/[0.06] px-3.5 py-2.5"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control border border-white/10 bg-white/[0.08] text-[rgb(var(--copper))]">
@@ -521,19 +546,21 @@ export function SlideSocial() {
                   <span className="block text-body font-medium leading-tight text-[rgb(var(--paper))]/90">
                     {label}
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-micro tracking-wide text-[rgb(var(--paper))]/65">
+                  <span className="mt-0.5 block truncate font-sans text-micro tracking-wide text-[rgb(var(--paper))]/65">
                     {detail}
                   </span>
                 </span>
+                <SpotlightRing />
               </div>
             ))}
           </div>
 
-          <div className="relative mt-auto flex items-center justify-between border-t border-white/10 pt-4 font-mono text-micro uppercase tracking-[0.16em] text-[rgb(var(--paper))]/45">
+          <div className="relative mt-auto flex items-center justify-between border-t border-white/10 pt-4 font-sans text-micro uppercase tracking-[0.16em] text-[rgb(var(--paper))]/45">
             <span>cloud social</span>
             <span>cross-device</span>
           </div>
         </section>
+        <SpotlightRing />
       </div>
     </div>
   );
@@ -552,7 +579,7 @@ export function SlideAbout() {
             直接点，不只是说。
           </h2>
         </div>
-        <span className="hidden font-mono text-micro uppercase tracking-[0.2em] text-[rgb(var(--paper))]/40 md:flex md:items-center md:gap-2">
+        <span className="hidden font-sans text-micro uppercase tracking-[0.2em] text-[rgb(var(--paper))]/40 md:flex md:items-center md:gap-2">
           hover
           <span className="h-1 w-1 rounded-full bg-[rgb(var(--paper))]/20" />
           click
@@ -569,7 +596,10 @@ export function SlideAbout() {
           aria-hidden="true"
           className="intro-console-glow pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-[48px] blur-2xl"
         />
-        <div className="intro-console-panel relative overflow-hidden rounded-[38px] border border-white/12 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_40px_100px_-60px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
+        <div
+          data-spotlight=""
+          className="intro-console-panel relative overflow-hidden rounded-[38px] border border-[rgb(var(--pal-night-line))]/70 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_40px_100px_-60px_rgba(0,0,0,0.95)]"
+        >
           <div className="flex items-center justify-between gap-3 px-2 py-2">
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-1.5">
@@ -580,24 +610,29 @@ export function SlideAbout() {
                   />
                 ))}
               </span>
-              <span className="ml-1 font-mono text-micro tracking-wide text-[rgb(var(--paper))]/55">
+              <span className="ml-1 font-sans text-micro tracking-wide text-[rgb(var(--paper))]/55">
                 loomscape / home
               </span>
             </div>
-            <span className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2 py-0.5 font-mono text-micro uppercase tracking-[0.12em] text-[rgb(var(--paper))]/60">
+            <span className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2 py-0.5 font-sans text-micro uppercase tracking-[0.12em] text-[rgb(var(--paper))]/60">
               <span className="h-1 w-1 rounded-full bg-[rgb(var(--copper))]" />
               live
             </span>
           </div>
 
-          <div className="rounded-[26px] border border-white/25 bg-[rgb(var(--pal-stage))] p-4 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_30px_70px_-50px_rgba(0,0,0,0.9)]">
+          <div
+            data-spotlight=""
+            className="intro-paper intro-palette rounded-[26px] border border-[rgb(var(--line))]/65 p-4 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_30px_70px_-50px_rgba(0,0,0,0.65)]"
+          >
             <HomePreview />
+            <SpotlightRing />
           </div>
 
-          <div className="flex items-center justify-between gap-3 px-2 py-2 font-mono text-micro uppercase tracking-[0.16em] text-[rgb(var(--paper))]/40">
+          <div className="flex items-center justify-between gap-3 px-2 py-2 font-sans text-micro uppercase tracking-[0.16em] text-[rgb(var(--paper))]/40">
             <span>cursor</span>
             <span>one task at a time</span>
           </div>
+          <SpotlightRing />
         </div>
       </div>
     </div>
@@ -619,17 +654,17 @@ export function SlideCover({ onEnter, onLearn }: { onEnter: () => void; onLearn:
       <motion.div
         initial={reduceMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.8, ease: EASE_WEAVE }}
         className="flex flex-col items-center"
       >
-        <p className="font-mono text-micro uppercase tracking-[0.32em] text-[rgb(var(--copper))]/75">
+        <p className="font-sans text-micro uppercase tracking-[0.32em] text-[rgb(var(--copper))]/75">
           local-first · cloud social
         </p>
 
         <h1
           aria-label="LOOM SCAPE"
           style={{ wordSpacing: '0.16em' }}
-          className="mt-4 whitespace-nowrap font-serif text-[clamp(2.5rem,12vw,8.5rem)] leading-[1.02] tracking-tight text-[rgb(var(--copper))]"
+          className="mt-4 whitespace-nowrap font-sans text-[clamp(2.5rem,12vw,8.5rem)] leading-[1.02] tracking-tight text-[rgb(var(--copper))]"
         >
           LOOM SCAPE
         </h1>

@@ -3,6 +3,7 @@
 import { useId, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/cn';
+import { motionTransition, SPRING_NAV, SPRING_SWITCH } from '@/lib/motion';
 import { nextTabIndex } from '@/lib/roving';
 
 export function Segmented<T extends string>({
@@ -73,11 +74,7 @@ export function Segmented<T extends string>({
                     ? 'border-white/70 bg-white/85'
                     : 'border-[rgb(var(--line))]/70 bg-[rgb(var(--surface))]',
                 )}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 420, damping: 34 }
-                }
+                transition={motionTransition(reduceMotion, SPRING_NAV)}
               />
             ) : null}
             <span className="relative">{option.label}</span>
@@ -124,11 +121,7 @@ export function Switch({
         <motion.span
           className="absolute top-1 h-5 w-5 rounded-full bg-[rgb(var(--surface))] shadow-[0_1px_3px_rgba(44,36,26,0.25)]"
           animate={{ left: checked ? 24 : 4 }}
-          transition={
-            reduceMotion
-              ? { duration: 0 }
-              : { type: 'spring', stiffness: 520, damping: 32 }
-          }
+          transition={motionTransition(reduceMotion, SPRING_SWITCH)}
         >
           <span
             className={cn(

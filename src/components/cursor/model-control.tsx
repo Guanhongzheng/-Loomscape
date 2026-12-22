@@ -12,6 +12,7 @@ import {
 } from '@/lib/engines';
 import { loadTextModelForCursor } from '@/lib/cursor/model-loader';
 import { cursorModelSummary } from '@/lib/cursor/model-summary';
+import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { cn } from '@/lib/cn';
 
 const MODEL_META: Record<string, { tier: string; hint: string }> = {
@@ -138,11 +139,10 @@ export function CursorModelControl({
         />
       </button>
 
-      {expanded ? (
-        <div id="cursor-mode-model-picker" className="cursor-mode-model__picker">
+      <InPlaceExpand open={expanded} id="cursor-mode-model-picker">
+        <div className="cursor-mode-model__picker">
           <div className="cursor-mode-model__pickerHead">
             <span>选择模型</span>
-            <small>点一下即可下载并加载</small>
           </div>
 
           {apiReady ? (
@@ -222,10 +222,10 @@ export function CursorModelControl({
 
           {error ? <p className="cursor-mode-model__error">{error}</p> : null}
           <p className="cursor-mode-model__note">
-            本地模型只保存在浏览器缓存里；加载后会切换到本地文本引擎。
+            模型只保存在浏览器缓存，加载后切换为本地引擎。
           </p>
         </div>
-      ) : null}
+      </InPlaceExpand>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { AnimatePresence, motion } from 'framer-motion';
+import { EASE_WEAVE } from '@/lib/motion';
 import { Check, Info, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -55,7 +56,7 @@ export function Toaster() {
               initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.26, ease: EASE_WEAVE }}
               className={cn(
                 'pointer-events-auto flex items-center gap-2.5 rounded-full border border-white/60 bg-white/70 px-4 py-2.5 backdrop-blur-xl',
                 'text-small shadow-[0_18px_40px_-12px_rgba(44,36,26,0.35),inset_0_1px_0_rgba(255,255,255,0.9)]',

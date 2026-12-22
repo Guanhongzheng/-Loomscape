@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, MousePointer2 } from 'lucide-react';
+import { SpotlightRing } from '@/components/ui/spotlight';
 import { cn } from '@/lib/cn';
 
 const TASK_STEPS = [
@@ -11,23 +12,26 @@ const TASK_STEPS = [
 
 /**
  * The cursor demo, drawn on the same frosted plate as the other three stages.
- * No nested card: the brief sits in a plain panel, the trace rows use the same
- * `bg-white/45` chip as the citation rows on the retrieval slide.
+ * The light glass classes are remapped by `.intro-palette` to the active
+ * palette's surface/sunken/line tokens; nothing here hardcodes a hue.
  */
 export function HomePreview() {
   return (
     <>
       <div className="flex items-center justify-between">
-        <span className="font-mono text-micro uppercase tracking-[0.24em] text-muted/55">
+        <span className="font-sans text-micro uppercase tracking-[0.24em] text-muted/55">
           current page · 01 / home
         </span>
-        <span className="flex items-center gap-1.5 rounded-full border border-white/55 bg-white/35 px-2 py-0.5 font-mono text-micro uppercase tracking-[0.1em] text-[rgb(var(--copper))]">
+        <span className="flex items-center gap-1.5 rounded-full border border-white/55 bg-white/35 px-2 py-0.5 font-sans text-micro uppercase tracking-[0.1em] text-[rgb(var(--copper))]">
           <span className="h-1 w-1 rounded-full bg-[rgb(var(--copper))]" />
           cursor live
         </span>
       </div>
 
-      <div className="mt-3 rounded-control border border-white/55 bg-white/45 p-3.5 backdrop-blur-sm">
+      <div
+        data-spotlight=""
+        className="mt-3 rounded-control border border-white/55 bg-white/45 p-3.5"
+      >
         <h3 className="text-title font-semibold leading-[1.3] text-ink">
           这周的选题，
           <br />
@@ -43,6 +47,7 @@ export function HomePreview() {
             加入知识库
           </span>
         </div>
+        <SpotlightRing />
       </div>
 
       <div className="mt-3 flex flex-1 flex-col justify-center gap-1">
@@ -51,6 +56,7 @@ export function HomePreview() {
           return (
             <div
               key={step.index}
+              data-spotlight=""
               className={cn(
                 'flex items-center gap-2.5 rounded-md px-2.5 py-1.5',
                 active ? 'bg-white/70 ring-1 ring-[rgb(var(--copper))]/30' : 'bg-white/45',
@@ -70,11 +76,12 @@ export function HomePreview() {
                   <Check size={9} strokeWidth={2.2} />
                 )}
               </span>
-              <span className="font-mono text-micro text-muted/45">{step.index}</span>
+              <span className="font-sans text-micro text-muted/45">{step.index}</span>
               <span className="text-small font-medium text-ink/80">{step.title}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-micro text-muted/65">
+              <span className="min-w-0 flex-1 truncate font-sans text-micro text-muted/65">
                 {step.detail}
               </span>
+              <SpotlightRing />
             </div>
           );
         })}
@@ -87,7 +94,7 @@ export function HomePreview() {
           ['0', '次自动提交'],
         ].map(([value, label]) => (
           <div key={label} className="flex items-baseline gap-1.5">
-            <span className="font-mono text-section text-ink">{value}</span>
+            <span className="font-sans text-section text-ink">{value}</span>
             <span className="text-micro leading-tight text-muted/80">{label}</span>
           </div>
         ))}

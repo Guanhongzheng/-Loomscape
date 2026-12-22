@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { Loader2, LogIn, LogOut, MoreHorizontal, Plus, UserRound } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useEndpoints } from '@/lib/endpoint-store';
@@ -24,6 +24,7 @@ import { unreadTotal, useUnread } from '@/lib/unread';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 import { ProfileDialog, SidebarProfile } from './profile';
 import { Button } from '@/components/ui/button';
+import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { Dialog } from '@/components/ui/dialog';
 
 /** Failures that come from hitting a browser limit rather than from our code. */
@@ -125,9 +126,6 @@ export function StudioShell({
     loadingModel: active?.label,
     progress,
   });
-  const activeTransition = reduceMotion
-    ? { duration: 0 }
-    : { type: 'spring' as const, stiffness: 420, damping: 34 };
   const moreActive =
     moreOpen ||
     Boolean(current && !MOBILE_NAV.some((item) => item.href === current.href));
@@ -200,10 +198,12 @@ export function StudioShell({
           </Link>
         </div>
 
-        <nav
+        <motion.nav
+          layoutScroll
           aria-label="工作台切换"
           className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-2"
         >
+          <LayoutGroup id="rail-nav">
           {RAIL_GROUPS.map((group) => (
             <div key={group.id}>
               <p className="px-3 pb-2 text-meta font-medium tracking-wide text-muted/70">
@@ -226,13 +226,7 @@ export function StudioShell({
                           : 'text-muted hover:bg-white/[0.06] hover:text-ink',
                       )}
                     >
-                      {active ? (
-                        <motion.span
-                          layoutId="rail-active"
-                          className="absolute inset-0 rounded-control bg-[rgb(var(--accent))] shadow-[var(--shadow-accent)]"
-                          transition={activeTransition}
-                        />
-                      ) : null}
+                      {active ? <NavActivePill layoutId="rail-active" /> : null}
                       <span className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
                         <Icon size={17} strokeWidth={1.7} className="shrink-0" />
                         <span className="truncate">{item.title}</span>
@@ -268,13 +262,7 @@ export function StudioShell({
                       : 'text-muted hover:bg-white/[0.06] hover:text-ink',
                   )}
                 >
-                  {active ? (
-                    <motion.span
-                      layoutId="rail-active"
-                      className="absolute inset-0 rounded-control bg-[rgb(var(--accent))] shadow-[var(--shadow-accent)]"
-                      transition={activeTransition}
-                    />
-                  ) : null}
+                  {active ? <NavActivePill layoutId="rail-active" /> : null}
                   <span className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
                     <Icon size={17} strokeWidth={1.7} className="shrink-0" />
                     <span className="truncate">{item.title}</span>
@@ -283,7 +271,8 @@ export function StudioShell({
               );
             })}
           </div>
-        </nav>
+          </LayoutGroup>
+        </motion.nav>
 
         <div className="border-t border-[rgb(var(--ink))]/10 px-4 py-4">
           <Link
@@ -479,10 +468,12 @@ export function StudioShell({
       </main>
 
       <footer className="shrink-0 bg-gradient-to-t from-[rgb(var(--paper))] via-[rgb(var(--paper))]/85 to-transparent px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 md:px-6 xl:hidden">
-        <nav
+        <motion.nav
+          layoutScroll
           aria-label="工作台切换"
           className="nav-surface no-scrollbar mx-auto flex w-full max-w-[760px] items-stretch gap-1 overflow-x-auto rounded-panel p-1.5"
         >
+          <LayoutGroup id="dock-nav">
           {MOBILE_NAV.map((item) => {
             const href = item.href === '/studio' ? overviewHref : item.href;
             const active =
@@ -500,13 +491,7 @@ export function StudioShell({
                   active ? 'font-medium text-[rgb(var(--surface))]' : 'text-muted hover:text-ink',
                 )}
               >
-                {active ? (
-                  <motion.span
-                    layoutId="dock-active"
-                    className="absolute inset-0 rounded-control bg-[rgb(var(--accent))] shadow-[var(--shadow-accent)]"
-                    transition={activeTransition}
-                  />
-                ) : null}
+                {active ? <NavActivePill layoutId="dock-active" /> : null}
                 <span className="relative z-10 flex flex-col items-center gap-1">
                   <Icon
                     size={17}
@@ -532,13 +517,7 @@ export function StudioShell({
               moreActive ? 'font-medium text-[rgb(var(--surface))]' : 'text-muted hover:text-ink',
             )}
           >
-            {moreActive ? (
-              <motion.span
-                layoutId="dock-active"
-                className="absolute inset-0 rounded-control bg-[rgb(var(--accent))] shadow-[var(--shadow-accent)]"
-                transition={activeTransition}
-              />
-            ) : null}
+            {moreActive ? <NavActivePill layoutId="dock-active" /> : null}
             <span className="relative z-10 flex flex-col items-center gap-1">
               <span className="relative">
                 <MoreHorizontal
@@ -558,7 +537,8 @@ export function StudioShell({
               <span className="text-meta leading-none tracking-wide">更多</span>
             </span>
           </button>
-        </nav>
+          </LayoutGroup>
+        </motion.nav>
       </footer>
       </div>
 

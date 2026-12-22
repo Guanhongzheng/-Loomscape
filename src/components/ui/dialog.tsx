@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { EASE_WEAVE } from '@/lib/motion';
 
 const EXIT_MS = 220;
 
@@ -146,7 +147,7 @@ export function Dialog({
         transition={
           reduceMotion
             ? { duration: 0 }
-            : { duration: open ? 0.32 : EXIT_MS / 1000, ease: [0.22, 1, 0.36, 1] }
+            : { duration: open ? 0.32 : EXIT_MS / 1000, ease: EASE_WEAVE }
         }
       >
         <button
