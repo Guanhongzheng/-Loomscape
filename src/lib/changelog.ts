@@ -9,6 +9,14 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: 'AI 框模型列表增加“使用 API”按钮，未配置时置灰' },
+      { kind: 'fix', text: '去掉 AI 框滚动条，统一内容间距与输入框底部留白' },
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-23',
     items: [

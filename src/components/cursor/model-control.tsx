@@ -170,22 +170,21 @@ export function CursorModelControl({
             <span>选择模型</span>
           </div>
 
-          {apiReady ? (
-            <button
-              type="button"
-              className="cursor-mode-model__cloud"
-              data-active={cloudActive ? 'true' : 'false'}
-              disabled={busy}
-              onClick={useCloud}
-            >
-              <Cloud size={14} strokeWidth={1.8} />
-              <span>
-                <strong>云端 API</strong>
-                <small>{apiModel || '已连接'}</small>
-              </span>
-              <em>{cloudActive ? '当前' : '使用'}</em>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="cursor-mode-model__cloud"
+            data-active={cloudActive ? 'true' : 'false'}
+            data-disabled={apiReady ? undefined : 'true'}
+            disabled={!apiReady || busy}
+            onClick={useCloud}
+          >
+            <Cloud size={14} strokeWidth={1.8} />
+            <span>
+              <strong>使用 API</strong>
+              <small>{apiReady ? apiModel || '已连接' : '尚未填写 API 配置'}</small>
+            </span>
+            <em>{apiReady ? (cloudActive ? '当前' : '使用') : '未配置'}</em>
+          </button>
 
           <div className="cursor-mode-model__grid">
             {CURSOR_TEXT_MODELS.map((model) => {

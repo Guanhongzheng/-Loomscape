@@ -1319,8 +1319,9 @@ html.cursor-ai-mode [data-intro-ai-guide] {
   flex-direction: column;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(var(--copper) / 0.28) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 14px;
   opacity: 0;
   pointer-events: auto;
   transform: translateY(6px) scale(0.985);
@@ -1341,12 +1342,9 @@ html.cursor-ai-mode [data-intro-ai-guide] {
 }
 
 .cursor-mode-menu::-webkit-scrollbar {
-  width: 5px;
-}
-
-.cursor-mode-menu::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgb(var(--copper) / 0.24);
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .cursor-mode-menu::before {
@@ -1633,7 +1631,7 @@ html.cursor-ai-mode [data-intro-ai-guide] {
 }
 
 .cursor-mode-model {
-  margin: 12px 16px 2px;
+  margin: 10px 16px 0;
   border: 1px solid rgb(120 102 80 / 0.14);
   border-radius: 14px;
   background: linear-gradient(180deg, rgb(255 255 255 / 0.58), rgb(255 255 255 / 0.32));
@@ -1803,6 +1801,20 @@ html.cursor-ai-mode [data-intro-ai-guide] {
   opacity: 0.6;
 }
 
+.cursor-mode-model__cloud[data-disabled="true"] {
+  cursor: not-allowed;
+  border-color: rgb(120 102 80 / 0.12);
+  background: rgb(120 102 80 / 0.04);
+  color: rgb(var(--muted) / 0.48);
+  opacity: 0.7;
+}
+
+.cursor-mode-model__cloud[data-disabled="true"] strong,
+.cursor-mode-model__cloud[data-disabled="true"] small,
+.cursor-mode-model__cloud[data-disabled="true"] em {
+  color: rgb(var(--muted) / 0.54);
+}
+
 .cursor-mode-model__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1942,7 +1954,7 @@ html.cursor-ai-mode [data-intro-ai-guide] {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 16px;
+  margin: 10px 16px 0;
   padding: 6px 6px 6px 14px;
   border: 1px solid rgb(61 54 72 / 0.16);
   border-radius: 16px;
@@ -2080,7 +2092,7 @@ html.cursor-ai-mode [data-intro-ai-guide] {
   flex-direction: column;
   gap: 8px;
   margin: 10px 16px 0;
-  padding: 10px 12px 11px;
+  padding: 12px 14px;
   border: 1px solid rgb(120 102 80 / 0.16);
   border-radius: 14px;
   background: rgb(255 255 255 / 0.24);
@@ -2135,11 +2147,11 @@ html.cursor-ai-mode [data-intro-ai-guide] {
 .cursor-mode-context {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   margin: 10px 16px 0;
-  padding: 12px 14px 14px;
+  padding: 12px 14px;
   border: 1px solid rgb(120 102 80 / 0.18);
-  border-radius: 16px;
+  border-radius: 14px;
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.24));
 }
