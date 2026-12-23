@@ -32,7 +32,6 @@ export async function POST(request: NextRequest) {
   const upstreamForm = new FormData();
   upstreamForm.append('file', file, file.name || 'audio.webm');
   upstreamForm.append('model', config.model);
-  upstreamForm.append('response_format', 'json');
 
   const response = await fetch(`${config.baseUrl}/audio/transcriptions`, {
     method: 'POST',

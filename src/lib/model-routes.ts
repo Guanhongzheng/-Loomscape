@@ -132,8 +132,8 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
       label: '硅基流动 SiliconFlow',
       baseUrl: 'https://api.siliconflow.cn/v1',
       shape: 'openai-image',
-      note: '国内直连；FLUX 与 Kolors 都走 /images/generations',
-      models: ['black-forest-labs/FLUX.1-schnell', 'Kwai-Kolors/Kolors'],
+      note: '国内直连；Kolors 与 FLUX 都走 /images/generations',
+      models: ['Kwai-Kolors/Kolors', 'black-forest-labs/FLUX.1-schnell'],
       envKeys: ['SILICONFLOW_API_KEY', 'OPEN_SOURCE_API_KEY'],
       source: 'open-source',
     },
@@ -274,11 +274,11 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
     },
     {
       id: 'siliconflow-audio',
-      label: '硅基流动 SenseVoice',
+      label: '硅基流动语音',
       baseUrl: 'https://api.siliconflow.cn/v1',
       shape: 'openai-audio',
-      note: '中文识别好，兼容 /audio/transcriptions',
-      models: ['FunAudioLLM/SenseVoiceSmall'],
+      note: '支持 XingChenGSR、SenseVoice，兼容 /audio/transcriptions',
+      models: ['XingChenAGI/XingChenGSR-V1.0', 'FunAudioLLM/SenseVoiceSmall'],
       envKeys: ['SILICONFLOW_API_KEY', 'OPEN_SOURCE_API_KEY'],
       source: 'open-source',
     },
@@ -305,9 +305,9 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
 
 export const DEFAULT_MODEL_ROUTES: Record<Channel, string> = {
   text: 'gpt-4o-mini',
-  image: 'black-forest-labs/FLUX.1-schnell',
+  image: 'Kwai-Kolors/Kolors',
   embedding: 'BAAI/bge-m3',
-  speech: 'FunAudioLLM/SenseVoiceSmall',
+  speech: 'XingChenAGI/XingChenGSR-V1.0',
 };
 
 export const MODEL_ROUTES: ModelRoute[] = (

@@ -49,7 +49,7 @@ describe('model route resolution', () => {
     const image = resolve('image', {});
     expect(image).toMatchObject({
       baseUrl: 'https://api.siliconflow.cn/v1',
-      model: 'black-forest-labs/FLUX.1-schnell',
+      model: 'Kwai-Kolors/Kolors',
       source: 'env',
     });
     expect(image?.apiKey).toBe('sk-open-source-test');

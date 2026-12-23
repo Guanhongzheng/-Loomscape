@@ -57,11 +57,11 @@ describe('provider presets', () => {
 
   it('uses open-source defaults for auxiliary endpoints', () => {
     expect(EMPTY_ENDPOINTS.image.preset).toBe('siliconflow-image');
-    expect(EMPTY_ENDPOINTS.image.model).toBe('black-forest-labs/FLUX.1-schnell');
+    expect(EMPTY_ENDPOINTS.image.model).toBe('Kwai-Kolors/Kolors');
     expect(EMPTY_ENDPOINTS.embedding.preset).toBe('siliconflow-embedding');
     expect(EMPTY_ENDPOINTS.embedding.model).toBe('BAAI/bge-m3');
     expect(EMPTY_ENDPOINTS.speech.preset).toBe('siliconflow-audio');
-    expect(EMPTY_ENDPOINTS.speech.model).toBe('FunAudioLLM/SenseVoiceSmall');
+    expect(EMPTY_ENDPOINTS.speech.model).toBe('XingChenAGI/XingChenGSR-V1.0');
   });
 
   it('assigns a wire shape that matches the vendor protocol', () => {

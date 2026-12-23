@@ -1,6 +1,6 @@
 {
   "name": "loomscape",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "private": true,
   "description": "A multimodal workspace for writers, designers and editors.",
   "scripts": {

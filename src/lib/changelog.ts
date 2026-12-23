@@ -9,6 +9,13 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.4',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: '外部端点统一改选 SiliconFlow：图像 Kolors、嵌入 BGE-M3、语音 XingChenGSR' },
+    ],
+  },
+  {
     version: '0.11.3',
     date: '2026-12-23',
     items: [

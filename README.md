@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.11.3`
+- 版本：`0.11.4`
 - 许可证：MIT
 
 ## 功能
@@ -43,13 +43,15 @@ npm run dev
 
 ## 默认模型与 Key
 
-外部端点已默认选择开源模型，走 SiliconFlow 兼容接口：
+外部端点默认使用以下模型，统一走 SiliconFlow 兼容接口：
 
 | 通道 | 默认模型 |
 | --- | --- |
-| 图像 | `black-forest-labs/FLUX.1-schnell` |
+| 图像 | `Kwai-Kolors/Kolors` |
 | 嵌入 | `BAAI/bge-m3` |
-| 语音 | `FunAudioLLM/SenseVoiceSmall` |
+| 语音 | `XingChenAGI/XingChenGSR-V1.0` |
+
+三者共用同一个 `https://api.siliconflow.cn/v1` 地址和同一个 SiliconFlow Key：图像走 `/images/generations`，嵌入走 `/embeddings`，语音走 `/audio/transcriptions`。
 
 在 `.env.local` 中设置一个共享 Key 即可作为上述端点的默认 Key：
 
