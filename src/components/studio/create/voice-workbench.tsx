@@ -306,7 +306,7 @@ export default function VoiceWorkbench() {
           </div>
         </Panel>
 
-        <Panel title="朗读" hint="浏览器语音引擎">
+        <Panel title="朗读">
           <Textarea
             rows={7}
             value={speechText}

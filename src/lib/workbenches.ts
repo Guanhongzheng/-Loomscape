@@ -3,6 +3,7 @@ import {
   LayoutGrid,
   MessagesSquare,
   Settings2,
+  Share2,
   Sparkles,
   Users,
   type LucideIcon,
@@ -58,6 +59,16 @@ const SOCIAL: WorkbenchTile = {
   span: '',
 };
 
+const SHARED: WorkbenchTile = {
+  href: '/studio/shared',
+  index: '06',
+  title: '共享空间',
+  desc: '把作品分享到云端，也能收藏好友的空间创作。',
+  meta: 'share · discover · remix',
+  icon: Share2,
+  span: '',
+};
+
 const SETTINGS: WorkbenchTile = {
   href: '/studio/settings',
   index: '04',
@@ -81,7 +92,7 @@ const TIMELINE: WorkbenchTile = {
 export const WORKBENCHES: WorkbenchTile[] = [CREATE, CHAT, SOCIAL, SETTINGS];
 
 /** All studio destinations in display order; used for route titles too. */
-export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, SETTINGS];
+export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, SHARED, SETTINGS];
 
 /**
  * The desktop rail gives the four daily destinations the most weight and
@@ -90,7 +101,7 @@ export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, 
  */
 export const RAIL_GROUPS: Array<{ id: string; label: string; items: WorkbenchTile[] }> = [
   { id: 'daily', label: '日常', items: [OVERVIEW, CREATE, CHAT, TIMELINE] },
-  { id: 'connect', label: '连接', items: [SOCIAL] },
+  { id: 'connect', label: '连接', items: [SOCIAL, SHARED] },
 ];
 
 export const SYSTEM_NAV: WorkbenchTile[] = [SETTINGS];

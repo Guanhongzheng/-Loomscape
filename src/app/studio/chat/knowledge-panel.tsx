@@ -44,7 +44,6 @@ export function KnowledgePanel({
   return (
     <Panel
       title="知识库"
-      hint="入库后立刻参与检索，不上传服务器"
       className={className}
       bodyClassName={bodyClassName}
     >
@@ -78,7 +77,6 @@ export function KnowledgePanel({
           checked={rag}
           onChange={onRag}
           label="回答前先检索"
-          description="关闭后只带对话上下文，不查知识库。"
         />
 
         {docs.length === 0 ? (

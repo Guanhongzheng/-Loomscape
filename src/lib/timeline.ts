@@ -19,6 +19,8 @@ export type TimelineItem = {
   /** Project that owns this asset; linked assets nest under the project in "all". */
   projectId?: string;
   assetCount?: number;
+  /** The local project was imported from another creator's shared space. */
+  shared?: boolean;
   meta: string;
 };
 
@@ -80,6 +82,7 @@ export function buildTimeline(input: {
       href: `/studio/timeline/${project.id}`,
       previewAssetId: newestImage?.id,
       assetCount: linked.length || undefined,
+      shared: Boolean(project.shared),
       meta: KIND_LABEL[project.kind] ?? project.kind,
     });
   }

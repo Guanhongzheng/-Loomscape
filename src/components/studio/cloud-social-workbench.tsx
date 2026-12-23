@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -11,20 +12,34 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Share2,
+  Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ButtonLink } from '@/components/ui/button-link';
 import { Input, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
-import { useAuth } from '@/lib/auth';
+import { profileDisplayName, useAuth } from '@/lib/auth';
+import { channelReady, useEndpoints } from '@/lib/endpoint-store';
+import { findModel, useEngines } from '@/lib/engines';
+import { streamLocal } from '@/lib/local-runtime';
 import { getSupabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { describeError } from '@/lib/errors';
+import {
+  SOCIAL_AI_PREFIX,
+  aiMessageText,
+  buildAiPrompt,
+  isAiMention,
+  isAiMessage,
+  socialAiSystem,
+} from '@/lib/social-ai';
 import {
   addCloudContact,
   countCloudUnread,
@@ -75,6 +90,7 @@ export function CloudSocialWorkbench() {
   const [loadError, setLoadError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [sending, setSending] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupName, setGroupName] = useState('');
@@ -88,6 +104,13 @@ export function CloudSocialWorkbench() {
   const unreadCounts = useUnread((state) => state.counts);
   const activeIdRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
+
+  const enginePrefs = useEngines((state) => state.prefs);
+  const endpoints = useEndpoints((state) => state.endpoints);
+  const endpointHealth = useEndpoints((state) => state.health);
+  const textReady = channelReady({ endpoints, health: endpointHealth }, 'text');
+  const localModel = findModel(enginePrefs.textModelId);
 
   const cloudUser = user && !user.guest ? user : null;
   const profileId = cloudUser?.id ?? null;
@@ -121,6 +144,7 @@ export function CloudSocialWorkbench() {
     setLoading(false);
     setActionBusy(false);
     setSending(false);
+    setAiBusy(false);
     setGroupOpen(false);
     setJoinOpen(false);
     setNoticeOpen(false);
@@ -192,7 +216,7 @@ export function CloudSocialWorkbench() {
               id: `pending:${item.id}`,
               conversationId: item.conversationId,
               authorUid: profileUid,
-              authorHandle: cloudUser.handle,
+              authorHandle: profileDisplayName(cloudUser),
               text: item.text,
               createdAt: item.createdAt,
             }));
@@ -420,12 +444,76 @@ export function CloudSocialWorkbench() {
         id: `pending:${item.id}`,
         conversationId: active.id,
         authorUid: profileUid,
-        authorHandle: cloudUser.handle,
+        authorHandle: profileDisplayName(cloudUser),
         text,
         createdAt: item.createdAt,
       },
     ]);
     toast('网络不可用，消息已存入本机发件箱，联网后自动发送', 'info');
+  };
+
+  const generateAiReply = async (
+    conversation: CloudConversation,
+    trigger: string,
+    history: Message[],
+  ) => {
+    if (!cloudUser) return;
+    const client = getSupabase();
+    if (!client) return;
+    setAiBusy(true);
+    try {
+      const system = socialAiSystem(conversation.name);
+      const prompt = buildAiPrompt(history, trigger);
+      let reply = '';
+
+      if (enginePrefs.textMode === 'local') {
+        if (!localModel) throw new Error('请先在设置里选择本地文本模型');
+        reply = await streamLocal({
+          model: localModel,
+          source: enginePrefs.source,
+          backendPreference: enginePrefs.backend,
+          precision: enginePrefs.gpuPrecision,
+          system,
+          turns: [{ role: 'user', content: prompt }],
+          maxTokens: 600,
+          temperature: 0.6,
+          onToken: () => undefined,
+        });
+      } else {
+        if (!textReady) throw new Error('请先在设置里配置文本模型');
+        const response = await fetch('/api/social/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: [{ role: 'user', content: prompt }],
+            system,
+            baseUrl: endpoints.text.baseUrl,
+            apiKey: endpoints.text.apiKey,
+            model: endpoints.text.model,
+            wire: endpoints.text.shape,
+            maxTokens: 600,
+          }),
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | { text?: string; error?: string }
+          | null;
+        if (!response.ok) throw new Error(payload?.error || '群聊 AI 生成失败');
+        reply = payload?.text ?? '';
+      }
+
+      const answer = reply.trim();
+      if (!answer) throw new Error('模型没有返回内容');
+      const message = await sendCloudMessage(client, conversation.id, aiMessageText(answer));
+      setMessages((rows) =>
+        rows.some((row) => row.id === message.id) ? rows : [...rows, message],
+      );
+      useUnread.getState().setCount(conversation.id, 0);
+      await refresh();
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const submitMessage = async () => {
@@ -448,6 +536,9 @@ export function CloudSocialWorkbench() {
       );
       useUnread.getState().setCount(active.id, 0);
       await refresh();
+      if (active.kind === 'group' && isAiMention(text)) {
+        void generateAiReply(active, text, messages);
+      }
     } catch (error) {
       if (isOfflineError(error)) {
         try {
@@ -468,7 +559,12 @@ export function CloudSocialWorkbench() {
     <WorkbenchHeader
       index="07"
       title="协作与社交"
-      description="使用织境云端账号同步联系人与消息。登录后，私聊、群聊和群公告会自动跨设备同步。"
+      actions={
+        <ButtonLink href="/studio/shared" variant="soft" size="sm">
+          <Share2 size={12} />
+          共享空间
+        </ButtonLink>
+      }
     />
   );
 
@@ -482,7 +578,7 @@ export function CloudSocialWorkbench() {
 
   if (!ready) {
     return (
-      <div data-cloud-social>
+      <div data-cloud-social className="flex h-full min-h-0 flex-col">
         {header}
         <Panel title="正在确认账号" hint="Supabase Auth">
           <p className="flex items-center gap-2 text-small text-muted">
@@ -496,7 +592,7 @@ export function CloudSocialWorkbench() {
 
   if (!cloudUser) {
     return (
-      <div data-cloud-social>
+      <div data-cloud-social className="flex h-full min-h-0 flex-col">
         {header}
         <Panel title="云端社交需要登录" hint="织境云端账号">
           {cloudConfigured ? (
@@ -527,11 +623,11 @@ export function CloudSocialWorkbench() {
   }
 
   return (
-    <div data-cloud-social>
+    <div data-cloud-social className="flex h-full min-h-0 flex-col">
       {header}
 
       {loadError ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-[#e9c9c2] bg-[#f7eae6]/80 px-4 py-3 text-small text-[#8c3b32]">
+        <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2 rounded-card border border-[#e9c9c2] bg-[#f7eae6]/80 px-4 py-3 text-small text-[#8c3b32]">
           <span className="min-w-0 flex-1">{loadError}</span>
           <Button variant="ghost" size="sm" onClick={() => void refresh()}>
             <RefreshCw size={13} />
@@ -540,8 +636,8 @@ export function CloudSocialWorkbench() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="space-y-5">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden">
+        <div className="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1">
           <Panel title="我的 UID" hint="把这一串给对方，即可互加">
             <div className="flex items-center gap-2">
               <code
@@ -590,6 +686,40 @@ export function CloudSocialWorkbench() {
                 </Button>
               </div>
             </div>
+          </Panel>
+
+          <Panel
+            title="好友"
+            hint={contacts.length > 0 ? `${contacts.length} 位` : undefined}
+            bodyClassName="p-2.5"
+          >
+            {contacts.length === 0 ? (
+              <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
+                添加云端 UID 后，这里会出现好友和他们的空间入口。
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {contacts.map((contact) => (
+                  <li key={contact.uid}>
+                    <Link
+                      href={`/studio/social/friend/${contact.uid}`}
+                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-[rgb(var(--surface))]/60"
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
+                        {contact.handle.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body text-ink/90">{contact.handle}</span>
+                        <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
+                          @{contact.uid}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-meta text-muted/50">空间 →</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
 
           <Panel
@@ -673,7 +803,7 @@ export function CloudSocialWorkbench() {
         </div>
 
         <Panel
-          className="flex min-h-[560px] flex-col"
+          className="flex min-h-[560px] flex-col lg:h-full lg:min-h-0"
           bodyClassName="flex min-h-0 flex-1 flex-col p-0"
           title={active ? activeName : '会话'}
           hint={
@@ -741,7 +871,9 @@ export function CloudSocialWorkbench() {
                   </div>
                 ) : (
                   messages.map((message) => {
-                    const mine = message.authorUid === profileUid;
+                    const ai = isAiMessage(message.text);
+                    const mine = message.authorUid === profileUid && !ai;
+                    const body = ai ? message.text.slice(SOCIAL_AI_PREFIX.length).trim() : message.text;
                     return (
                       <div
                         key={message.id}
@@ -751,7 +883,22 @@ export function CloudSocialWorkbench() {
                         )}
                       >
                         <div className="mb-1 flex items-center gap-2 px-1 font-mono text-micro text-muted/55">
-                          <span>{mine ? '我' : message.authorHandle}</span>
+                          <span
+                            className={cn(
+                              ai && 'flex items-center gap-1 text-[rgb(var(--accent))]',
+                            )}
+                          >
+                            {ai ? (
+                              <>
+                                <Sparkles size={10} />
+                                AI 助手
+                              </>
+                            ) : mine ? (
+                              '我'
+                            ) : (
+                              message.authorHandle
+                            )}
+                          </span>
                           <span>
                             {new Date(message.createdAt).toLocaleTimeString('zh-CN', {
                               hour: '2-digit',
@@ -767,12 +914,14 @@ export function CloudSocialWorkbench() {
                         <div
                           className={cn(
                             'max-w-[76%] rounded-card px-4 py-2.5 text-body leading-relaxed',
-                            mine
-                              ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
-                              : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
+                            ai
+                              ? 'border border-[rgb(var(--accent))]/30 bg-[rgb(var(--surface))] text-ink/90 shadow-[var(--shadow-neu-sm)]'
+                              : mine
+                                ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
+                                : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
                           )}
                         >
-                          {message.text}
+                          {body}
                         </div>
                       </div>
                     );
@@ -783,7 +932,28 @@ export function CloudSocialWorkbench() {
 
               <div className="border-t border-[rgb(var(--line))]/55 p-3">
                 <div className="flex items-end gap-2">
+                  {active.kind === 'group' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft((current) => {
+                          const trimmed = current.trimEnd();
+                          return trimmed.includes('@AI')
+                            ? current
+                            : `${trimmed}${trimmed ? ' ' : ''}@AI `;
+                        });
+                        window.setTimeout(() => draftRef.current?.focus(), 0);
+                      }}
+                      className="flex h-11 shrink-0 items-center gap-1 rounded-control border border-[rgb(var(--copper))]/35 bg-white/35 px-2.5 text-meta text-[rgb(var(--accent))] transition-colors hover:bg-white/60"
+                      aria-label="插入 @AI"
+                      title="@AI 让群聊模型生成回复"
+                    >
+                      <Sparkles size={12} />
+                      @AI
+                    </button>
+                  ) : null}
                   <textarea
+                    ref={draftRef}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
@@ -793,7 +963,11 @@ export function CloudSocialWorkbench() {
                       }
                     }}
                     rows={1}
-                    placeholder="写点什么，Enter 发送"
+                    placeholder={
+                      active.kind === 'group'
+                        ? '写点什么，@AI 可以问模型，Enter 发送'
+                        : '写点什么，Enter 发送'
+                    }
                     className="max-h-32 min-h-[44px] flex-1 resize-none rounded-control border border-white/55 bg-white/50 px-3.5 py-3 text-body text-ink backdrop-blur-xl outline-none placeholder:text-muted/60 focus:border-white/80"
                   />
                   <Button
@@ -806,6 +980,15 @@ export function CloudSocialWorkbench() {
                     <Send size={14} />
                   </Button>
                 </div>
+                {aiBusy ? (
+                  <p
+                    className="mt-2 flex items-center gap-1.5 text-meta text-[rgb(var(--accent))]"
+                    aria-live="polite"
+                  >
+                    <Loader2 size={11} className="animate-spin" />
+                    AI 正在生成回复并发送到群聊…
+                  </p>
+                ) : null}
                 <p className="mt-2 text-micro leading-relaxed text-muted/55">
                   离线时消息会先进入本机发件箱，恢复网络后自动发送。
                 </p>

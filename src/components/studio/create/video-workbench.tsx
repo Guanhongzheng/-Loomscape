@@ -174,7 +174,6 @@ export default function VideoWorkbench() {
         <Panel bodyClassName="p-6">
           <EmptyState
             title="还没有源片"
-            description="支持浏览器能直接解码的格式（通常是 MP4 / H.264）。文件不会上传，只在本机内存里预览。"
             action={
               <Button variant="primary" size="md" onClick={() => inputRef.current?.click()}>
                 <Film size={14} />
@@ -276,7 +275,7 @@ export default function VideoWorkbench() {
             </Panel>
           </div>
 
-          <Panel title="时间线" hint="点击片段选中，拖动播放头后再拆分">
+          <Panel title="时间线">
             <div className="relative">
               <div className="flex h-16 gap-1">
                 {clips.map((clip) => {

@@ -3,9 +3,7 @@
 import { useEffect } from 'react';
 import { SpotlightRing } from '@/components/ui/spotlight';
 import { cn } from '@/lib/cn';
-import { useEndpoints, channelReady, needsVaultUnlock } from '@/lib/endpoint-store';
 import { useStudioTitle } from '@/lib/studio-title';
-import type { Channel } from '@/lib/providers';
 
 export function WorkbenchHeader({
   title,
@@ -15,7 +13,7 @@ export function WorkbenchHeader({
   /** Kept as an optional prop for existing call sites; page numbers are no longer painted. */
   index?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: React.ReactNode;
 }) {
   const setStudioTitle = useStudioTitle((state) => state.setTitle);
@@ -26,10 +24,10 @@ export function WorkbenchHeader({
   }, [setStudioTitle, title]);
 
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-5 flex shrink-0 flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h1 className="sr-only">{title}</h1>
-        <p className="max-w-[78ch] text-body text-muted">{description}</p>
+        {description ? <p className="max-w-[78ch] text-body text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="mt-0.5 flex shrink-0 items-center gap-2">{actions}</div> : null}
     </div>
@@ -83,40 +81,24 @@ export function Panel({
   );
 }
 
-export function ChannelBadge({ channel, className }: { channel: Channel; className?: string }) {
-  const endpoints = useEndpoints((state) => state.endpoints);
-  const health = useEndpoints((state) => state.health);
-  const ready = channelReady({ endpoints, health }, channel);
-  const locked = needsVaultUnlock({ endpoints, health }, channel);
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border border-[rgb(var(--line))]/70 px-2.5 py-1 text-meta tracking-wide',
-        ready ? 'text-[#3f6b4f]' : 'text-muted',
-        'shadow-[var(--shadow-inset-sm)]',
-        className,
-      )}
-    >
-      <span className={cn('h-1.5 w-1.5 rounded-full', ready ? 'bg-[rgb(var(--accent))]' : 'bg-[rgb(var(--copper))]')} />
-      {ready ? '云端可用' : locked ? '待解锁' : '本机'}
-    </span>
-  );
-}
-
 export function EmptyState({
   title,
   description,
   action,
+  compact = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
   action?: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
     <div
       data-spotlight=""
-      className="flex flex-col items-center justify-center rounded-card border border-dashed border-white/70 bg-white/30 px-6 py-10 text-center backdrop-blur-md"
+      className={cn(
+        'flex flex-col items-center justify-center rounded-card border border-dashed border-white/70 bg-white/30 px-6 text-center backdrop-blur-md',
+        compact ? 'py-6' : 'py-10',
+      )}
     >
       <div className="flex gap-1.5">
         {[0, 1, 2].map((i) => (
@@ -128,8 +110,10 @@ export function EmptyState({
         ))}
       </div>
       <h3 className="mt-4 font-serif text-title text-ink/90">{title}</h3>
-      <p className="mt-2 max-w-[42ch] text-small text-muted">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      {description ? (
+        <p className="mt-2 max-w-[42ch] text-small text-muted">{description}</p>
+      ) : null}
+      {action ? <div className={compact ? 'mt-4' : 'mt-5'}>{action}</div> : null}
       <SpotlightRing />
     </div>
   );

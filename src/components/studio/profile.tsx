@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, LogOut, Pencil, X } from 'lucide-react';
-import { useAuth, type Profile } from '@/lib/auth';
+import { profileDisplayName, useAuth, type Profile } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 
 /** 256px is plenty for a 66px avatar and keeps the data URL small. */
@@ -10,7 +10,7 @@ const AVATAR_SIZE = 256;
 const MAX_SOURCE_MB = 2;
 
 function initialOf(user: Profile | null): string {
-  const source = user?.displayName?.trim() || user?.handle || '·';
+  const source = profileDisplayName(user) || '·';
   return source.slice(0, 1).toUpperCase();
 }
 
@@ -46,7 +46,7 @@ export function SidebarProfile({
   onLogin: () => void;
   onLogout: () => void;
 }) {
-  const name = user?.displayName?.trim() || user?.handle || '未登录';
+  const name = profileDisplayName(user) || '未登录';
   const bio = user?.bio?.trim();
 
   return (

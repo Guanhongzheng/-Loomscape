@@ -34,6 +34,12 @@ export type Profile = {
 
 type ProfilePatch = { displayName?: string; bio?: string; avatar?: string };
 
+export function profileDisplayName(
+  profile: Pick<Profile, 'displayName' | 'handle'> | null | undefined,
+): string {
+  return profile?.displayName?.trim() || profile?.handle || '';
+}
+
 type CloudProfileRow = {
   id: string;
   uid: string;

@@ -13,7 +13,7 @@ describe('AI cursor shake gate', () => {
     vi.useRealTimers();
   });
 
-  it('requires a half-second dwell before counting reversals', () => {
+  it('requires a 300ms dwell before counting reversals', () => {
     const gate = createShakeGate({ now: () => now });
     gate.move(100, 50, 0);
 
@@ -26,11 +26,11 @@ describe('AI cursor shake gate', () => {
     expect(fired).toBe(false);
     expect(gate.progress()).toBe(0);
 
-    now = 700;
-    vi.advanceTimersByTime(500);
+    now = 500;
+    vi.advanceTimersByTime(300);
 
     fired = false;
-    for (const x of [100, 140, 100, 140, 100]) {
+    for (const x of [100, 140, 100, 140]) {
       now += 40;
       vi.advanceTimersByTime(40);
       fired = gate.move(x, 50, now) || fired;
@@ -43,15 +43,15 @@ describe('AI cursor shake gate', () => {
     const gate = createShakeGate({ now: () => now });
     gate.move(100, 50, 0);
 
-    now = 300;
-    vi.advanceTimersByTime(300);
+    now = 200;
+    vi.advanceTimersByTime(200);
     gate.move(101, 50, now);
 
-    now = 500;
-    vi.advanceTimersByTime(200);
+    now = 300;
+    vi.advanceTimersByTime(100);
 
     let fired = false;
-    for (const x of [140, 100, 140, 100, 140]) {
+    for (const x of [140, 100, 140, 100]) {
       now += 40;
       vi.advanceTimersByTime(40);
       fired = gate.move(x, 50, now) || fired;
@@ -63,8 +63,8 @@ describe('AI cursor shake gate', () => {
   it('requires a fresh dwell after leaving the shake area', () => {
     const gate = createShakeGate({ now: () => now });
     gate.move(100, 50, 0);
-    now = 500;
-    vi.advanceTimersByTime(500);
+    now = 300;
+    vi.advanceTimersByTime(300);
     expect(gate.move(300, 50, 540)).toBe(false);
     expect(gate.progress()).toBe(0);
 
@@ -76,8 +76,8 @@ describe('AI cursor shake gate', () => {
     }
     expect(fired).toBe(false);
 
-    now += 500;
-    vi.advanceTimersByTime(500);
+    now += 300;
+    vi.advanceTimersByTime(300);
     fired = false;
     for (const x of [300, 260, 300, 260, 300]) {
       now += 40;
@@ -93,8 +93,11 @@ describe('AI cursor shake gate', () => {
     const onDisarmed = vi.fn();
     const gate = createShakeGate({ now: () => now, onArmed, onDisarmed });
     gate.move(100, 50, 0);
-    now = 500;
-    vi.advanceTimersByTime(500);
+    now = 299;
+    vi.advanceTimersByTime(299);
+    expect(onArmed).not.toHaveBeenCalled();
+    now = 300;
+    vi.advanceTimersByTime(1);
     expect(onArmed).toHaveBeenCalledTimes(1);
     expect(onDisarmed).not.toHaveBeenCalled();
 

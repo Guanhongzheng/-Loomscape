@@ -23,7 +23,7 @@ export type ShakeGateOptions = ShakeOptions & {
  */
 export function createShakeGate(options: ShakeGateOptions = {}) {
   const detector = createShakeDetector(options);
-  const dwellMs = options.dwellMs ?? 500;
+  const dwellMs = options.dwellMs ?? 300;
   const dwellTolerance = options.dwellTolerance ?? 4;
   const shakeRadius = options.shakeRadius ?? 160;
   const now = options.now ?? (() => performance.now());

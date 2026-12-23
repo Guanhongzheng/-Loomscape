@@ -17,8 +17,8 @@ export type ShakeOptions = {
  * ignore drags and editable targets before feeding samples.
  */
 export function createShakeDetector(options: ShakeOptions = {}) {
-  const minSegment = options.minSegment ?? 16;
-  const required = options.reversals ?? 3;
+  const minSegment = options.minSegment ?? 12;
+  const required = options.reversals ?? 2;
   const idleMs = options.idleMs ?? 260;
   const cooldownMs = options.cooldownMs ?? 1200;
 

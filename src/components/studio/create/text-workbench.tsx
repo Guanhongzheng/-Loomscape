@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/field';
 import { Segmented, Slider, Switch } from '@/components/ui/controls';
 import { EmptyState, Panel } from '@/components/studio/workbench';
 import { RichText } from '@/components/studio/rich-text';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
@@ -428,11 +429,14 @@ export default function TextWorkbench() {
         }));
 
   return (
-    <div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <Panel title="提纲" hint="一句话说明写什么、给谁看">
+    <div className="lg:h-full lg:min-h-0">
+      <div className="grid grid-cols-1 gap-5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)_minmax(0,280px)]">
+        <div className="min-h-0 space-y-5 lg:h-full">
+          <Panel
+            title="提纲"
+            className="flex min-h-0 flex-col lg:h-full"
+            bodyClassName="min-h-0 flex-1 overflow-y-auto"
+          >
             <Textarea
               rows={4}
               value={brief}
@@ -504,7 +508,6 @@ export default function TextWorkbench() {
                   void setMemoryPrefs({ enabled: next });
                 }}
                 label="召回本地记忆"
-                description="把过往的语气与偏好带入本次上下文。"
               />
             </div>
 
@@ -562,42 +565,10 @@ export default function TextWorkbench() {
               </details>
             ) : null}
           </Panel>
-
-          <Panel title="作品库" hint="最近保存的文本">
-            {saved.length === 0 ? (
-              <p className="text-small leading-relaxed text-muted/75">还没有保存的文本。</p>
-            ) : (
-              <ul className="space-y-2.5">
-                {saved.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const body = (item.payload as { text?: string }).text ?? '';
-                        setBrief(item.title);
-                        setLocalTurns([
-                          { id: 'loaded_u', role: 'user', text: item.title, at: item.updatedAt },
-                          { id: 'loaded_a', role: 'assistant', text: body, at: item.updatedAt },
-                        ]);
-                      }}
-                      className="group w-full text-left"
-                    >
-                      <div className="truncate text-small text-ink/85 group-hover:text-ink">
-                        {item.title}
-                      </div>
-                      <div className="mt-0.5 font-mono text-micro text-muted/60">
-                        {relativeTime(item.updatedAt)}
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
         </div>
 
         <Panel
-          className="flex min-h-[560px] flex-col"
+          className="flex min-h-0 flex-col lg:h-full"
           bodyClassName="flex min-h-0 flex-1 flex-col p-0"
           title="输出"
           hint={turns.length ? `${turns.length} 段 · 草稿自动保存` : '草稿自动保存'}
@@ -606,9 +577,16 @@ export default function TextWorkbench() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!window.confirm('清空当前输出？提纲会保留。')) return;
-                  setMessages([]);
-                  setLocalTurns([]);
+                  void confirmDialog({
+                    title: '清空输出',
+                    description: '清空当前输出？提纲会保留。',
+                    confirmLabel: '清空',
+                    danger: true,
+                  }).then((ok) => {
+                    if (!ok) return;
+                    setMessages([]);
+                    setLocalTurns([]);
+                  });
                 }}
                 className="text-meta text-muted transition-colors hover:text-ink"
               >
@@ -619,10 +597,7 @@ export default function TextWorkbench() {
         >
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {turns.length === 0 ? (
-              <EmptyState
-                title="还没有草稿"
-                description="左侧写一句提纲，选一个语气。生成过程中可以随时停下，已经出现的文字会保留。"
-              />
+              <EmptyState title="还没有草稿" />
             ) : (
               <div className="space-y-7">
                 {turns.map((turn) => (
@@ -722,6 +697,49 @@ export default function TextWorkbench() {
               </div>
             )}
           </div>
+        </Panel>
+
+        <Panel
+          title="作品库"
+          className="flex min-h-0 flex-col lg:h-full"
+          bodyClassName="flex min-h-0 flex-1 flex-col"
+        >
+          {saved.length === 0 ? (
+            <p className="text-small leading-relaxed text-muted/75">还没有保存的文本。</p>
+          ) : (
+            <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
+              {saved.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const body = (item.payload as { text?: string }).text ?? '';
+                      setBrief(item.title);
+                      setLocalTurns([
+                        { id: 'loaded_u', role: 'user', text: item.title, at: item.updatedAt },
+                        { id: 'loaded_a', role: 'assistant', text: body, at: item.updatedAt },
+                      ]);
+                    }}
+                    className="group w-full text-left"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-small text-ink/85 group-hover:text-ink">
+                        {item.title}
+                      </span>
+                      {item.shared ? (
+                        <span className="shrink-0 rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))]">
+                          共享
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="mt-0.5 font-mono text-micro text-muted/60">
+                      {relativeTime(item.updatedAt)}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </div>
     </div>

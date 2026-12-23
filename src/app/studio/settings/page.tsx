@@ -39,6 +39,7 @@ import { PalettePicker } from '@/components/palette/palette-picker';
 import { LocalModePanel, RuntimePanel } from '@/components/studio/runtime-panel';
 import { NetworkLedgerPanel } from '@/components/studio/network-ledger-panel';
 import { PwaInstallButton } from '@/components/pwa-install';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
@@ -456,7 +457,6 @@ export default function SettingsPage() {
       <WorkbenchHeader
         index="08"
         title="设置"
-        description="外观、模型连接、数据与运行状态，按用途分组；所有设置只保存在这台设备。"
         actions={
           <ButtonLink href="/studio/settings/eval" variant="outline" size="sm">
             <Gauge size={13} strokeWidth={1.7} />
@@ -896,7 +896,13 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  if (!window.confirm('清空全部创作记忆？此操作不可撤销。')) return;
+                  const ok = await confirmDialog({
+                    title: '清空记忆',
+                    description: '清空全部创作记忆？此操作不可撤销。',
+                    confirmLabel: '清空',
+                    danger: true,
+                  });
+                  if (!ok) return;
                   if (user) await forgetAll(user.id);
                   reloadMemories();
                   toast('记忆已清空', 'success');

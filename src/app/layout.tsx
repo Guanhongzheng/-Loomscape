@@ -11,6 +11,7 @@ import { LocalDataBoot } from '@/components/local-data-boot';
 import { PreferenceBoot } from '@/components/preference-boot';
 import { NetworkLedgerBoot } from '@/components/network-ledger-boot';
 import { SpotlightTracker } from '@/components/ui/spotlight';
+import { ConfirmHost } from '@/components/ui/confirm-dialog';
 import {
   PALETTE_COOKIE,
   paletteById,
@@ -164,6 +165,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PreferenceBoot />
           <NetworkLedgerBoot />
           <SpotlightTracker />
+          <ConfirmHost />
         </MotionProvider>
         <ServiceWorker />
       </body>

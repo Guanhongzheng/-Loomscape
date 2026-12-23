@@ -527,6 +527,59 @@ body {
   color: rgb(var(--copper) / 0.9);
 }
 
+/* The four tour slides carry denser product UI; lift their body copy so the
+   labels remain readable at a glance without changing the display headings. */
+.intro-slide-prose .text-micro {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.intro-slide-prose .text-meta {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.intro-slide-prose .text-small {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.intro-slide-prose .text-body {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.intro-slide-prose .text-section {
+  font-size: 15.5px;
+}
+
+/* The chat page is reading-heavy; lift its house scale without changing
+   display headings, sidebars or composer geometry. */
+.chat-page .text-micro {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.chat-page .text-meta {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.chat-page .text-small {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.chat-page .text-body {
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.chat-page .text-section {
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
 .intro-palette [class~="bg-white"] {
   background-color: rgb(var(--surface));
 }
@@ -999,9 +1052,9 @@ html.cursor-ai-mode [data-intro-ai-guide] {
   transform: scale(0.95);
 }
 
-.cursor-mode-pointer[data-shake="true"] .cursor-mode-pointer__arrow path {
-  fill: url(#cursor-plum-fill);
-  stroke: rgb(250 246 255 / 0.92);
+.cursor-mode-pointer[data-ready="true"] .cursor-mode-pointer__arrow path {
+  fill: url(#cursor-ready-fill);
+  stroke: rgb(var(--pal-night-ink) / 0.95);
 }
 
 .cursor-mode-pointer__ring {

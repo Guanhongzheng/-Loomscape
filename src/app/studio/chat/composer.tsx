@@ -154,12 +154,6 @@ export function Composer({
             密钥保险箱已锁定，云端对话暂不可用；解锁后恢复。
           </p>
         ) : null}
-        {localMode ? (
-          <p className="mt-1.5 text-meta leading-relaxed text-muted/75">
-            端侧模型：短问答与摘要可用，纯算式交给本地计算器；长文改写、多步推理建议换云端。
-            端侧模型不支持图像输入与工具调用。
-          </p>
-        ) : null}
       </div>
     </div>
   );

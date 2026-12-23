@@ -7,7 +7,7 @@ vi.mock('@/lib/supabase', () => ({
   getSupabase: () => null,
 }));
 
-import { useAuth } from '@/lib/auth';
+import { profileDisplayName, useAuth } from '@/lib/auth';
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -37,6 +37,14 @@ beforeEach(async () => {
   (globalThis as { localStorage?: Storage }).localStorage = memoryStorage();
   await dropDatabase();
   useAuth.setState({ user: null, ready: false, busy: false });
+});
+
+describe('profile display name', () => {
+  it('prefers the edited display name and falls back to the handle', () => {
+    expect(profileDisplayName({ displayName: '新名字', handle: 'old-handle' })).toBe('新名字');
+    expect(profileDisplayName({ displayName: '  ', handle: 'old-handle' })).toBe('old-handle');
+    expect(profileDisplayName(null)).toBe('');
+  });
 });
 
 describe('guest identity', () => {

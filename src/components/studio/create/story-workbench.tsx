@@ -192,7 +192,7 @@ export default function StoryWorkbench() {
           </Panel>
 
           {panels.length === 0 ? (
-            <EmptyState title="空画布" description="加一格，写一句，再决定要不要配画面。" />
+            <EmptyState title="空画布" />
           ) : (
             panels.map((panel, index) => (
               <div
@@ -276,7 +276,7 @@ export default function StoryWorkbench() {
                       rows={5}
                       value={panel.text}
                       onChange={(event) => patch(panel.id, { text: event.target.value })}
-                      placeholder="这一格发生什么？写动作与可见的细节，不写解释。"
+                      placeholder="这一格发生什么？"
                       className="text-body leading-[1.9]"
                       data-cursor-id="create.prompt"
                       data-cursor-label="故事分镜"
@@ -298,11 +298,9 @@ export default function StoryWorkbench() {
         </div>
 
         <div className="flex flex-col gap-5">
-          <Panel className="flex-1" title="结构" hint="从归档里取画面">
+          <Panel className="flex-1" title="结构">
             {archive.length === 0 ? (
-              <p className="text-small leading-relaxed text-muted/75">
-                还没有归档画面。去图像创作台生成几张，回来就能挂进分镜。
-              </p>
+              <p className="text-small leading-relaxed text-muted/75">暂无归档画面。</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {archive.slice(0, 8).map((item) => {
@@ -328,9 +326,6 @@ export default function StoryWorkbench() {
                 })}
               </div>
             )}
-            <p className="mt-3 text-meta leading-relaxed text-muted/60">
-              点击缩略图会挂到当前选中的格子。
-            </p>
           </Panel>
 
           <Panel title="导出">
@@ -360,7 +355,6 @@ export default function StoryWorkbench() {
         open={pickerFor !== null}
         onClose={() => setPickerFor(null)}
         title="选择画面"
-        description="来自图像创作台的归档，已压缩到 640px。"
       >
         {archive.length === 0 ? (
           <p className="text-small text-muted">归档为空。</p>

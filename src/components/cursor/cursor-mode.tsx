@@ -218,7 +218,6 @@ export function CursorMode() {
   const [toast, setToast] = useState('');
   const [hint, setHint] = useState(false);
   const [cursorModelLoading, setCursorModelLoading] = useState(false);
-  const [shaking, setShaking] = useState(false);
   const [shakeReady, setShakeReady] = useState(false);
   const [currentTarget, setCurrentTarget] = useState<CursorTarget | null>(null);
   const [pinnedTargets, setPinnedTargets] = useState<CursorTarget[]>([]);
@@ -319,7 +318,6 @@ export function CursorMode() {
   const toastTimerRef = useRef(0);
   const highlightTimerRef = useRef(0);
   const activityTimerRef = useRef(0);
-  const shakeTimerRef = useRef(0);
 
   const markActivity = useCallback((next: Activity, resetAfter = 0) => {
     window.clearTimeout(activityTimerRef.current);
@@ -1213,11 +1211,14 @@ export function CursorMode() {
       if (/声音|音频/.test(target)) return goTo('/studio/create?tab=voice', '打开声音创作');
       if (/故事/.test(target)) return goTo('/studio/create?tab=story', '打开故事创作');
       if (/设置/.test(target)) return goTo('/studio/settings', '打开设置');
+      if (/共享空间|共享/.test(target)) return goTo('/studio/shared', '打开共享空间');
+      if (/社交|好友|群聊/.test(target)) return goTo('/studio/social', '打开协作与社交');
+      if (/时间线/.test(target)) return goTo('/studio/timeline', '打开时间线');
       if (/对话|聊天/.test(target)) return goTo('/studio/chat', '打开对话');
       if (/工作台|沙盒/.test(target)) return goTo('/studio', '打开工作台');
       if (/首页|简介/.test(target)) return goTo('/', '回到首页');
       showStatus(
-        `还没有「${target.slice(0, 32)}」这个入口。试试文本、图像、视频、声音、设置或工作台。`,
+        `还没有「${target.slice(0, 32)}」这个入口。试试文本、图像、视频、声音、社交、共享空间、时间线或工作台。`,
         'error',
       );
       return undefined;
@@ -1725,11 +1726,6 @@ export function CursorMode() {
         return;
       }
       const fired = shakeRef.current.move(event.clientX, event.clientY, now);
-      if (fired || shakeRef.current.progress() > 0) {
-        setShaking(true);
-        window.clearTimeout(shakeTimerRef.current);
-        shakeTimerRef.current = window.setTimeout(() => setShaking(false), fired ? 900 : 280);
-      }
       if (fired) openMenuAt(event.clientX, event.clientY);
     };
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -2031,7 +2027,6 @@ export function CursorMode() {
       window.clearTimeout(toastTimerRef.current);
       window.clearTimeout(highlightTimerRef.current);
       window.clearTimeout(activityTimerRef.current);
-      window.clearTimeout(shakeTimerRef.current);
       shakeGate.reset();
       previewAbortRef.current?.abort();
       try {
@@ -2069,7 +2064,6 @@ export function CursorMode() {
         }`}
         data-shape={shape}
         data-activity={activity}
-        data-shake={shaking ? 'true' : 'false'}
         data-ready={shakeReady ? 'true' : 'false'}
         style={{ '--cursor-progress': `${progressDeg}deg` } as CSSProperties}
       >
@@ -2086,10 +2080,10 @@ export function CursorMode() {
                 <stop offset="0.55" stopColor="rgb(248 245 255)" />
                 <stop offset="1" stopColor="rgb(230 224 245)" />
               </linearGradient>
-              <linearGradient id="cursor-plum-fill" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="rgb(138 123 181)" />
-                <stop offset="0.55" stopColor="rgb(116 103 151)" />
-                <stop offset="1" stopColor="rgb(74 63 102)" />
+              <linearGradient id="cursor-ready-fill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="rgb(var(--pal-night-copper))" />
+                <stop offset="0.55" stopColor="rgb(var(--pal-night-accent))" />
+                <stop offset="1" stopColor="rgb(var(--pal-night-glow-a))" />
               </linearGradient>
             </defs>
             <path
@@ -2110,7 +2104,7 @@ export function CursorMode() {
 
       {hint ? (
         <div className="cursor-mode-hint" role="status">
-          停留半秒再晃一晃打开 AI 菜单 · <kbd>Esc</kbd> 退出
+          停留 0.3 秒再晃一晃打开 AI 菜单 · <kbd>Esc</kbd> 退出
         </div>
       ) : null}
 
@@ -2282,8 +2276,11 @@ export function CursorMode() {
                 <button type="button" onClick={askPage}>
                   问这页
                 </button>
-                <button type="button" onClick={() => openTool('工作台')}>
-                  工作台
+                <button type="button" onClick={() => openTool('社交')}>
+                  社交
+                </button>
+                <button type="button" onClick={() => openTool('共享空间')}>
+                  共享空间
                 </button>
               </div>
               <div className="cursor-mode-menu__foot">

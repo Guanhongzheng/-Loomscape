@@ -5,10 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { Loader2, LogIn, LogOut, MoreHorizontal, Plus, UserRound } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { profileDisplayName, useAuth } from '@/lib/auth';
 import { useEndpoints } from '@/lib/endpoint-store';
 import { useStudioTitle } from '@/lib/studio-title';
-import { usePreferences } from '@/lib/preferences-store';
 import {
   ALL_LOCAL_MODELS,
   useEngines,
@@ -19,7 +18,6 @@ import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
 import { Wordmark } from '@/components/brand';
 import { DOCK, MOBILE_NAV, RAIL_GROUPS, SYSTEM_NAV } from '@/lib/workbenches';
-import { describeAppStatus, statusDotClass } from '@/lib/runtime-status';
 import { unreadTotal, useUnread } from '@/lib/unread';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 import { ProfileDialog, SidebarProfile } from './profile';
@@ -51,13 +49,10 @@ export function StudioShell({
   const reduceMotion = useReducedMotion();
   const { user, ready, hydrate, logout, enterAsGuest } = useAuth();
   const load = useEndpoints((state) => state.load);
-  const loaded = useEndpoints((state) => state.loaded);
-  const health = useEndpoints((state) => state.health);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const pageTitle = useStudioTitle((state) => state.title);
-  const localOnly = usePreferences((state) => state.localOnly);
   const unread = useUnread((state) => unreadTotal(state));
   const loadUnread = useUnread((state) => state.load);
 
@@ -114,26 +109,27 @@ export function StudioShell({
   };
 
   const gated = ready && !user;
-  const online = Boolean(health.text || health.image || health.speech);
+  const fixedViewport =
+    pathname === '/studio' ||
+    pathname === '/studio/create' ||
+    pathname === '/studio/social' ||
+    pathname === '/studio/shared' ||
+    pathname.startsWith('/studio/social/friend/');
+  const viewportLocked = fixedViewport && !gated;
   const progress = active ? Math.round((models[active.id]?.progress ?? 0) * 100) : 0;
   const current = DOCK.find((item) =>
     item.href === '/studio' ? pathname === '/studio' : pathname.startsWith(item.href),
   );
-  const status = describeAppStatus({
-    localOnly,
-    loaded,
-    online,
-    loadingModel: active?.label,
-    progress,
-  });
   const moreActive =
     moreOpen ||
     Boolean(current && !MOBILE_NAV.some((item) => item.href === current.href));
   const moreItems = DOCK.filter(
-    (item) => item.href === '/studio/social' || item.href === '/studio/settings',
+    (item) =>
+      item.href === '/studio/social' ||
+      item.href === '/studio/shared' ||
+      item.href === '/studio/settings',
   );
   const displayTitle = pageTitle || current?.title || '总览';
-  const statusHref = localOnly ? '/studio/settings#local-mode' : '/studio/settings';
   const exitToHome = async () => {
     useUnread.getState().reset();
     await logout();
@@ -171,9 +167,6 @@ export function StudioShell({
           <Link href={homeHref} onClick={() => onHome?.()}>
             <Wordmark size="sm" showMark={false} />
           </Link>
-          <p className="mt-2 pl-0 text-meta leading-relaxed text-muted/75">
-            本地优先的多模态创作台
-          </p>
         </div>
 
         <div data-uid={user?.uid ?? ''} data-user-id={user?.id ?? ''}>
@@ -274,25 +267,6 @@ export function StudioShell({
           </LayoutGroup>
         </motion.nav>
 
-        <div className="border-t border-[rgb(var(--ink))]/10 px-4 py-4">
-          <Link
-            href={statusHref}
-            title={`${status.detail} · 打开设置`}
-            className="block rounded-control border border-[rgb(var(--ink))]/10 bg-white/55 px-3.5 py-3 transition-colors hover:bg-white/70"
-          >
-            <div className="flex items-center gap-2 text-small text-ink/80">
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  statusDotClass(status.tone),
-                  status.tone === 'loading' && 'animate-pulse',
-                )}
-              />
-              {status.label}
-            </div>
-            <p className="mt-1.5 text-meta leading-relaxed text-muted/80">{status.detail}</p>
-          </Link>
-        </div>
       </aside>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col bg-white/40">
@@ -300,26 +274,6 @@ export function StudioShell({
           data-loading-model={active?.id ?? ''}
           className="relative hidden h-14 shrink-0 items-center gap-4 border-b border-white/45 bg-white/45 px-6 backdrop-blur-2xl xl:flex"
         >
-          <Link
-            href={statusHref}
-            className="flex min-w-0 items-center gap-2 rounded-lg py-1 text-meta text-muted transition-colors hover:text-ink"
-            title={`${status.detail} · 打开设置`}
-          >
-            {active ? (
-              <Loader2 size={11} className="animate-spin" />
-            ) : (
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 shrink-0 rounded-full',
-                  statusDotClass(status.tone),
-                )}
-              />
-            )}
-            <span className="truncate">
-              {active ? `${status.label} · ${status.detail}` : status.label}
-            </span>
-          </Link>
-
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
@@ -397,17 +351,7 @@ export function StudioShell({
               <Loader2 size={11} className="animate-spin" />
               <span className="tabular-nums">{progress}%</span>
             </span>
-          ) : (
-            <Link
-              href={statusHref}
-              className="flex shrink-0 items-center gap-1.5 rounded-lg py-1 text-meta text-muted/85 transition-colors hover:text-ink"
-              title={`${status.detail} · 打开设置`}
-              aria-label={`${status.detail}；打开设置`}
-            >
-              <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass(status.tone))} />
-              <span>{status.label}</span>
-            </Link>
-          )}
+          ) : null}
 
           {active ? (
             <div
@@ -429,7 +373,10 @@ export function StudioShell({
       <main
         id="studio-main"
         tabIndex={-1}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain text-body outline-none"
+        className={cn(
+          'min-h-0 flex-1 overscroll-contain text-body outline-none',
+          viewportLocked ? 'overflow-hidden' : 'overflow-y-auto',
+        )}
       >
         {gated ? (
           <div className="mx-auto flex min-h-[58vh] w-full max-w-[480px] flex-col justify-center px-4">
@@ -461,7 +408,13 @@ export function StudioShell({
             until another route resets it. CSS animations always settle on the
             final frame, so the content cannot get stuck hidden.
           */
-          <div key={pathname} className="page-enter mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-10">
+          <div
+            key={pathname}
+            className={cn(
+              'page-enter mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-10',
+              fixedViewport && 'flex h-full min-h-0 flex-col',
+            )}
+          >
             {children}
           </div>
         )}
@@ -548,7 +501,7 @@ export function StudioShell({
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
         title="更多"
-        description="社交、设置与账号"
+        description="社交、共享空间与设置"
         width="max-w-sm"
       >
         <div className="space-y-3">
@@ -556,7 +509,7 @@ export function StudioShell({
             <div className="rounded-control border border-white/45 bg-white/20 px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="truncate text-section font-medium text-ink">
-                  {user.displayName?.trim() || user.handle}
+                  {profileDisplayName(user)}
                 </span>
                 {!user.guest ? (
                   <span className="rounded-full border border-[rgb(var(--accent))]/35 px-1.5 py-0.5 text-meta text-[rgb(var(--accent))]">

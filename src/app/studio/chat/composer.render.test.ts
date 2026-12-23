@@ -39,8 +39,9 @@ describe('Composer', () => {
     expect(html).not.toContain('端侧模型');
   });
 
-  it('explains the trade-off only when the local model is the engine', () => {
-    expect(render({ localMode: true })).toContain('端侧模型');
+  it('does not repeat engine capability copy in the composer', () => {
+    expect(render({ localMode: true })).not.toContain('端侧模型');
+    expect(render()).not.toContain('端侧模型');
   });
 
   it('sends a locked vault to the passphrase field instead of a generic settings link', () => {

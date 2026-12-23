@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ButtonH
 import { motion, useMotionValue, useSpring } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight, LogIn, Palette } from 'lucide-react';
 import { SPRING_NAV } from '@/lib/motion';
-import { useAuth } from '@/lib/auth';
+import { profileDisplayName, useAuth } from '@/lib/auth';
 import { Mark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { useMagneticMotion } from '@/components/ui/magnetic';
@@ -368,10 +368,10 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
               {user && !user.guest ? (
                 <div className="flex items-center gap-2.5 pr-1">
                   <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 font-sans text-micro text-[rgb(var(--paper))]/70">
-                    {user.handle.slice(0, 1).toUpperCase()}
+                    {profileDisplayName(user).slice(0, 1).toUpperCase()}
                   </span>
                   <span className="max-w-[7rem] truncate text-small text-[rgb(var(--paper))]/80">
-                    {user.handle}
+                    {profileDisplayName(user)}
                   </span>
                 </div>
               ) : (

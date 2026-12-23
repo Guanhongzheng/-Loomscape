@@ -7,6 +7,13 @@ import { forgetCardsForSource } from './memory';
 
 export type ProjectKind = 'text' | 'image' | 'video' | 'voice' | 'story';
 
+export type ProjectShare = {
+  workId: string;
+  ownerUid: string;
+  ownerHandle: string;
+  sharedAt: number;
+};
+
 export type Project = {
   id: string;
   owner: string;
@@ -16,6 +23,8 @@ export type Project = {
   payload: Record<string, unknown>;
   createdAt: number;
   updatedAt: number;
+  /** Set when this record was imported from the cloud shared space. */
+  shared?: ProjectShare;
 };
 
 /** The fields list screens need; media stays behind an asset id. */
@@ -27,6 +36,7 @@ export type ProjectSummary = {
   summary: string;
   createdAt: number;
   updatedAt: number;
+  shared?: ProjectShare;
 };
 
 export type ProjectVersion = {
@@ -51,6 +61,7 @@ export function projectSummaryOf(project: Project): ProjectSummary {
     summary: project.summary,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
+    shared: project.shared,
   };
 }
 
@@ -60,6 +71,7 @@ export async function saveProject(input: {
   title: string;
   summary: string;
   payload: Record<string, unknown>;
+  shared?: ProjectShare;
   id?: string;
 }): Promise<Project> {
   const now = Date.now();
@@ -72,6 +84,7 @@ export async function saveProject(input: {
     title: input.title.slice(0, 120) || '未命名',
     summary: input.summary.slice(0, 240),
     payload: input.payload,
+    shared: input.shared ?? previous?.shared,
     createdAt: previous?.createdAt ?? now,
     updatedAt: now,
   };

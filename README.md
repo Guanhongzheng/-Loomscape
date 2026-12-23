@@ -125,6 +125,13 @@ SPEECH_MODEL=whisper-1
 
 主登录、云端资料和社交依赖 Supabase；未配置时只能以访客模式使用本地功能。环境变量、数据库迁移与 Auth 回跳地址见 [supabase/README.md](supabase/README.md)。
 
+云端账号下提供：
+
+- 私聊、群聊、群公告与联系人；
+- 群聊里输入 `@AI`（或点击 `@AI` 按钮）调用当前文本引擎，生成结果会自动发送到群聊并跨设备可见；
+- `/studio/shared` 共享空间：把自己保存的作品发布到云端，也可以发布动态、编辑自己的动态内容，并在新建动态时附带一件本机创作；好友在 `/studio/social` 打开好友页可查看其共享作品并添加到自己的本机作品库，导入的作品会标注“共享”；
+- `/studio/shared` 与好友页需要先执行 `supabase/migrations/202612230001_shared_space.sql` 和 `supabase/migrations/202612240001_shared_posts.sql`。
+
 ### 生产构建
 
 ```bash
@@ -161,6 +168,7 @@ npm start
 ├─ 检索      src/lib/memory.ts + src/lib/rag.ts（分块、嵌入、召回、引用）
 └─ 请求      /api/* 同构路由，只做鉴权转发、协议适配与服务端默认凭据
              ├─ chat / embed / image / transcribe / probe / health
+             ├─ social/ai  群聊 @AI 的单次生成接口
              ├─ mcp      本项目 MCP Server 与工具
              └─ cursor/plan  AI 光标规划接口
 ```
@@ -255,8 +263,9 @@ npm start
 
 在首页或工作台：
 
-- 让光标在目标位置停留约 0.5 秒（光标会泛光待命），再左右晃动 3 次打开 AI 光标菜单；或按 `Alt+Shift+K`；
+- 让光标在目标位置停留约 0.3 秒（光标会切换为色卡颜色并泛光待命），再左右晃动至少 2 次打开 AI 光标菜单；或按 `Alt+Shift+K`；
 - 输入自然语言指令，例如「打开文本创作，写一个城市夜晚的提纲」；
+- 也可以直接说「打开社交」「打开共享空间」「打开时间线」或「打开好友 ABCD1234」；
 - `Esc` 退出 AI 光标模式，恢复原生鼠标；
 - 菜单可拖动，位置限制在浏览器视口内。
 

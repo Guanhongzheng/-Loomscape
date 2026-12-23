@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import type { Message } from 'ai';
-import { ChannelBadge, Panel, WorkbenchHeader } from '@/components/studio/workbench';
+import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { textOf } from '@/components/studio/chat-parts';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { useCursorHandoff } from '@/lib/cursor/handoff';
@@ -253,7 +254,16 @@ export default function ChatWorkbench() {
   }
 
   async function dropChat(id: string) {
-    if (!window.confirm('删除这条对话记录？此操作不可撤销。')) return;
+    if (
+      !(await confirmDialog({
+        title: '删除对话',
+        description: '删除这条对话记录？此操作不可撤销。',
+        confirmLabel: '删除',
+        danger: true,
+      }))
+    ) {
+      return;
+    }
     await deleteChat(id);
     const rows = await listChats(owner);
     setSessions(rows);
@@ -565,13 +575,8 @@ export default function ChatWorkbench() {
         : '云端 · 未配置';
 
   return (
-    <div>
-      <WorkbenchHeader
-        index="02"
-        title="对话"
-        description="把本地知识库里的片段带入对话；回答中的引用编号可以回到来源。"
-        actions={<ChannelBadge channel="text" />}
-      />
+    <div className="chat-page">
+      <WorkbenchHeader index="02" title="对话" />
 
       <div className="grid grid-cols-1 gap-5 xl:h-[calc(100dvh-14rem)] xl:min-h-[520px] xl:grid-cols-[240px_minmax(0,1fr)_270px]">
         <div className="order-2 flex min-h-0 flex-col xl:order-1 xl:h-full">
@@ -603,7 +608,14 @@ export default function ChatWorkbench() {
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm('清空当前对话并删除已保存的记录？此操作不可撤销。')) reset();
+                  void confirmDialog({
+                    title: '清空对话',
+                    description: '清空当前对话并删除已保存的记录？此操作不可撤销。',
+                    confirmLabel: '清空',
+                    danger: true,
+                  }).then((ok) => {
+                    if (ok) reset();
+                  });
                 }}
                 className="text-meta text-muted transition-colors hover:text-ink"
               >

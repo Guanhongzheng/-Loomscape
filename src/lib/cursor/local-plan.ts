@@ -62,6 +62,30 @@ export function localPlanFor(raw: string): CursorAction[] {
       pushUnique(actions, { action: 'openSettings' });
       continue;
     }
+    const friend = part.match(/好友(?:空间|页面)?\s*([A-Z0-9]{4,12})/i);
+    if (friend?.[1]) {
+      pushUnique(actions, {
+        action: 'navigate',
+        path: `/studio/social/friend/${friend[1].toUpperCase()}`,
+      });
+      continue;
+    }
+    if (/共享空间|共享作品|共享/.test(part)) {
+      pushUnique(actions, { action: 'navigate', path: '/studio/shared' });
+      continue;
+    }
+    if (/社交|好友|群聊|联系人/.test(part)) {
+      pushUnique(actions, { action: 'navigate', path: '/studio/social' });
+      continue;
+    }
+    if (/时间线/.test(part)) {
+      pushUnique(actions, { action: 'navigate', path: '/studio/timeline' });
+      continue;
+    }
+    if (/对话|聊天/.test(part) && !/工作台/.test(part)) {
+      pushUnique(actions, { action: 'navigate', path: '/studio/chat' });
+      continue;
+    }
     if (/工作台/.test(part) && !/创作/.test(part)) {
       pushUnique(actions, { action: 'openWorkspace' });
       continue;

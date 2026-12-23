@@ -57,6 +57,19 @@ describe('timeline', () => {
     });
   });
 
+  it('marks imported shared works on the timeline', () => {
+    const items = buildTimeline({
+      projects: [
+        project({
+          shared: { workId: 'w1', ownerUid: 'OTHER', ownerHandle: '阿织', sharedAt: 5 },
+        }),
+      ],
+      chats: [],
+      assets: [],
+    });
+    expect(items[0].shared).toBe(true);
+  });
+
   it('nests linked assets under projects in the all view but keeps them filterable', () => {
     const items = buildTimeline({
       projects: [project()],

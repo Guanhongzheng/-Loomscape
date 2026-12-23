@@ -24,11 +24,15 @@ SUPABASE_JWKS_URL=https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.jso
 
 1. `migrations/202612160001_cloud_social.sql`
 2. `migrations/202612160002_service_role_grants.sql`
+3. `migrations/202612230001_shared_space.sql`
+4. `migrations/202612240001_shared_posts.sql`
 
 第一份迁移创建 `profiles`、`contacts`、`conversations`、
 `conversation_members`、`messages`，以及 RLS、Auth 触发器、RPC 和
 Realtime publication。第二份给服务端 `service_role` 补上表与函数的
-PostgreSQL 权限（RLS bypass 本身不等于表权限）。
+PostgreSQL 权限（RLS bypass 本身不等于表权限）。第三份创建共享空间表
+`shared_works`，允许所有已登录云端用户浏览、仅允许作者发布/更新/删除自己的作品。
+第四份创建共享动态表 `shared_posts`，动态可以附带作者自己的共享作品。
 
 ## 3. Auth 回跳地址
 
@@ -50,6 +54,8 @@ PostgreSQL 权限（RLS bypass 本身不等于表权限）。
 ## 5. 数据边界
 
 - 社交数据（资料、联系人、会话、消息、公告）读写全部经过 Supabase Auth + RLS。
+- 共享空间 `shared_works` 对已登录云端用户可读，只有作者本人可以发布、更新或删除自己的分享；共享快照可能包含作品中的图像 data URL。
+- 共享动态 `shared_posts` 同样对已登录云端用户可读，只有作者本人可以编辑或删除；动态可以附带作者自己的共享作品。
 - 新消息、会话和成员变化通过 Realtime Postgres Changes 订阅；Realtime 事件同样受 RLS 限制。
 - 作品、聊天记录、记忆、模型密钥和访客数据仍保存在浏览器 IndexedDB，不会自动上传到云端。
 - 升级到云端账号后，旧的本地非访客账号及其作品/对话/记忆会被清理；访客数据保留。

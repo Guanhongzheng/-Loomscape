@@ -9,8 +9,7 @@ import {
   PenLine,
   type LucideIcon,
 } from 'lucide-react';
-import { ChannelBadge, WorkbenchHeader } from '@/components/studio/workbench';
-import type { Channel } from '@/lib/providers';
+import { WorkbenchHeader } from '@/components/studio/workbench';
 import type { CreateTab } from '@/lib/create-tabs';
 import { cn } from '@/lib/cn';
 import TextWorkbench from './text-workbench';
@@ -22,44 +21,33 @@ import StoryWorkbench from './story-workbench';
 type TabDef = {
   id: CreateTab;
   label: string;
-  desc: string;
   icon: LucideIcon;
-  /** Endpoint channel that backs this tool, when it has one. */
-  channel?: Channel;
 };
 
 const TABS: TabDef[] = [
   {
     id: 'text',
     label: '文本',
-    desc: '起草、重写、切换语气。云端流式或本地推理，可中断。',
     icon: PenLine,
-    channel: 'text',
   },
   {
     id: 'image',
     label: '图像',
-    desc: '提示词、比例、批量。未连接服务时给出程序化构图。',
     icon: Frame,
-    channel: 'image',
   },
   {
     id: 'video',
     label: '影像',
-    desc: '导入片段，在时间线上裁切、排序、导出工程。',
     icon: Clapperboard,
   },
   {
     id: 'voice',
     label: '声音',
-    desc: '浏览器内录音、波形走查、声音转写与朗读。',
     icon: AudioLines,
-    channel: 'speech',
   },
   {
     id: 'story',
     label: '故事',
-    desc: '把文字与画面排成分镜，一体导出。',
     icon: BookOpen,
   },
 ];
@@ -73,7 +61,6 @@ const TABS: TabDef[] = [
  */
 export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTab }) {
   const [tab, setTab] = useState<CreateTab>(initialTab);
-  const active = TABS.find((row) => row.id === tab) ?? TABS[0];
 
   // The route can change ?tab= while this workspace stays mounted (for
   // example when the AI cursor hands a selection to another tool).
@@ -82,19 +69,14 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
   }, [initialTab]);
 
   return (
-    <div>
-      <WorkbenchHeader
-        index="01"
-        title="创作"
-        description={active.desc}
-        actions={active.channel ? <ChannelBadge channel={active.channel} /> : null}
-      />
+    <div className="flex h-full min-h-0 flex-col">
+      <WorkbenchHeader index="01" title="创作" />
 
       {/* One row on phones too: wrapping pushed 故事 onto a line of its own. */}
       <div
         role="tablist"
         aria-label="创作工具"
-        className="no-scrollbar mb-5 flex gap-1.5 overflow-x-auto"
+        className="no-scrollbar mb-5 flex shrink-0 gap-1.5 overflow-x-auto"
       >
         {TABS.map((row) => {
           const Icon = row.icon;
@@ -126,11 +108,13 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
         })}
       </div>
 
-      {tab === 'text' ? <TextWorkbench /> : null}
-      {tab === 'image' ? <ImageWorkbench /> : null}
-      {tab === 'video' ? <VideoWorkbench /> : null}
-      {tab === 'voice' ? <VoiceWorkbench /> : null}
-      {tab === 'story' ? <StoryWorkbench /> : null}
+      <div key={tab} className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {tab === 'text' ? <TextWorkbench /> : null}
+        {tab === 'image' ? <ImageWorkbench /> : null}
+        {tab === 'video' ? <VideoWorkbench /> : null}
+        {tab === 'voice' ? <VoiceWorkbench /> : null}
+        {tab === 'story' ? <StoryWorkbench /> : null}
+      </div>
     </div>
   );
 }

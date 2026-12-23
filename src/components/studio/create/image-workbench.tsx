@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/controls';
 import { EmptyState, Panel } from '@/components/studio/workbench';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
@@ -274,7 +275,13 @@ export default function ImageWorkbench() {
 
   const drop = async (id: string) => {
     const title = archive.find((row) => row.id === id)?.title ?? '这件作品';
-    if (!window.confirm(`删除「${title}」和它的素材？此操作不可撤销。`)) return;
+    const ok = await confirmDialog({
+      title: '删除归档画面',
+      description: `删除「${title}」和它的素材？此操作不可撤销。`,
+      confirmLabel: '删除',
+      danger: true,
+    });
+    if (!ok) return;
     const { deleteProject } = await import('@/lib/projects');
     await deleteProject(id);
     setArchive((rows) => rows.filter((row) => row.id !== id));
@@ -285,7 +292,7 @@ export default function ImageWorkbench() {
     <div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="space-y-5">
-          <Panel title="描述" hint="提示词与参数自动保存在本机">
+          <Panel title="描述">
             <Textarea
               rows={6}
               value={prompt}
@@ -341,7 +348,7 @@ export default function ImageWorkbench() {
             </p>
           </Panel>
 
-          <Panel title="归档" hint="保存的画面会压缩到 640px">
+          <Panel title="归档">
             {archive.length === 0 ? (
               <p className="text-small text-muted/75">还没有归档的画面。</p>
             ) : (
@@ -368,6 +375,11 @@ export default function ImageWorkbench() {
                       >
                         <Trash2 size={12} />
                       </button>
+                      {item.shared ? (
+                        <span className="absolute left-1 top-1 rounded-md bg-[rgb(var(--paper))]/90 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))] shadow">
+                          共享
+                        </span>
+                      ) : null}
                       <div className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-[rgba(20,16,28,0.8)] to-transparent px-2 pb-1.5 pt-6 text-micro text-white/85">
                         {relativeTime(item.updatedAt)}
                       </div>
@@ -396,10 +408,7 @@ export default function ImageWorkbench() {
               ))}
             </div>
           ) : shots.length === 0 ? (
-            <EmptyState
-              title="画布是空的"
-              description="左侧写一句描述，选好比例与数量。生成后的画面可以下载，也可以存入作品库。"
-            />
+            <EmptyState title="画布是空的" />
           ) : (
             <div
               className={`grid gap-4 ${

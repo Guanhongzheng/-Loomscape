@@ -446,7 +446,7 @@ async function run() {
     };
   });
   check('桌面侧栏存在且在视口内', nav.aside === 1 && nav.railVisible, `aside=${nav.aside}`);
-  check('侧栏有六个入口', nav.links === 6, `links=${nav.links}`);
+  check('侧栏有七个入口', nav.links === 7, `links=${nav.links}`);
   check('顶部栏存在', nav.header);
   await page.screenshot({ path: path.join(shots, '02-workspace.png') });
 
@@ -711,6 +711,23 @@ async function run() {
   check('文本台没有引擎选择器', textWorkbench.selects === 0, `selects=${textWorkbench.selects}`);
   check('文本台指向设置页', textWorkbench.hint);
   check('文本台跟随设置中的模型', textWorkbench.engine);
+
+  await page.goto(base + '/studio/timeline', { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () => document.querySelector('[data-timeline]')?.getAttribute('data-timeline-ready') === 'true',
+    null,
+    { timeout: 10_000 },
+  );
+  await page.getByText('E2E 封面稿', { exact: true }).first().waitFor();
+  await page.getByRole('button', { name: '删除 E2E 封面稿' }).first().click();
+  const deleteDialog = page.getByRole('dialog').filter({ hasText: '删除作品' });
+  await deleteDialog.getByRole('button', { name: '删除', exact: true }).click();
+  await page.waitForFunction(
+    () => !document.body.innerText.includes('E2E 封面稿'),
+    null,
+    { timeout: 10_000 },
+  );
+  check('时间线可删除本机作品', !(await page.locator('body').innerText()).includes('E2E 封面稿'));
 
   // Chat without credentials, in a fresh context: saving a key above would
   // send the request down the cloud path instead.
@@ -1022,8 +1039,8 @@ async function run() {
   );
 
   await cursorPage.mouse.move(700, 380);
-  // The cursor has to dwell for half a second before the shake gesture is armed.
-  await cursorPage.waitForTimeout(600);
+  // The cursor has to dwell for 0.3 seconds before the shake gesture is armed.
+  await cursorPage.waitForTimeout(400);
   const cursorReady = await cursorPage.evaluate(() => {
     const pointer = document.querySelector('.cursor-mode-pointer');
     const path = pointer?.querySelector('.cursor-mode-pointer__arrow path');
@@ -1035,9 +1052,9 @@ async function run() {
     };
   });
   check(
-    '停留半秒后光标泛光待命',
+    '停留 0.3 秒后光标改用色卡颜色',
     cursorReady.ready === 'true' &&
-      cursorReady.fill.includes('cursor-ivory-fill') &&
+      cursorReady.fill.includes('cursor-ready-fill') &&
       cursorReady.glow > 0.05,
     JSON.stringify(cursorReady),
   );

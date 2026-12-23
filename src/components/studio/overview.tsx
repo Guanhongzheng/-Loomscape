@@ -15,7 +15,7 @@ import {
   Plus,
   type LucideIcon,
 } from 'lucide-react';
-import { useAuth } from '@/lib/auth';
+import { profileDisplayName, useAuth } from '@/lib/auth';
 import { useStudioTitle } from '@/lib/studio-title';
 import { listChats, type ChatSummary } from '@/lib/chats';
 import { listMemories } from '@/lib/memory';
@@ -132,7 +132,7 @@ export function StudioOverview() {
         ? { label: '密钥保险箱已锁定', note: '去设置解锁' }
         : cloudReady
           ? { label: endpoints.text.model, note: '云端已连接' }
-          : { label: '未连接云端', note: '去设置连接模型' };
+          : { label: '未配置模型', note: '去设置选择模型' };
 
   const hour = mounted ? new Date().getHours() : 9;
   const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
@@ -140,7 +140,7 @@ export function StudioOverview() {
     ? new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
     : '';
   const storagePercent = Math.round(summary.storageRatio * 100);
-  const pageTitle = `${greeting}${user ? `，${user.handle}` : ''}`;
+  const pageTitle = `${greeting}${user ? `，${profileDisplayName(user)}` : ''}`;
   const setStudioTitle = useStudioTitle((state) => state.setTitle);
 
   useEffect(() => {
@@ -161,8 +161,8 @@ export function StudioOverview() {
   };
 
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-5 flex shrink-0 flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-meta text-muted/75">
             {today || '\u00a0'}
@@ -185,7 +185,7 @@ export function StudioOverview() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <div className="grid shrink-0 grid-cols-1 gap-5 xl:grid-cols-12">
         <section
           data-overview="continue"
           data-spotlight=""
@@ -196,8 +196,15 @@ export function StudioOverview() {
               {latest ? '继续上次' : '快速开始'}
             </span>
             {latest ? (
-              <span className="rounded-full border border-white/55 bg-white/25 px-2.5 py-1 text-meta text-muted">
-                {KIND_LABEL[latest.kind]}
+              <span className="flex items-center gap-1.5">
+                {latest.shared ? (
+                  <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-2 py-1 text-meta text-[rgb(var(--accent))]">
+                    共享
+                  </span>
+                ) : null}
+                <span className="rounded-full border border-white/55 bg-white/25 px-2.5 py-1 text-meta text-muted">
+                  {KIND_LABEL[latest.kind]}
+                </span>
               </span>
             ) : null}
           </div>
@@ -388,15 +395,16 @@ export function StudioOverview() {
         </section>
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section data-overview="recent">
-          <div className="mb-4 flex items-baseline justify-between">
+      <div className="mt-5 grid min-h-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section data-overview="recent" className="flex min-h-0 flex-col">
+          <div className="mb-4 flex shrink-0 items-baseline justify-between">
             <h2 className="font-serif text-title text-ink">最近作品</h2>
             <span className="text-meta text-muted/65">
               {summary.projectCount > 0 ? `全部 ${summary.projectCount} 件` : '等待第一件作品'}
             </span>
           </div>
 
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           {loading ? (
             <div className="space-y-2">
               {[0, 1, 2].map((index) => (
@@ -405,6 +413,7 @@ export function StudioOverview() {
             </div>
           ) : summary.recentProjects.length === 0 ? (
             <EmptyState
+              compact
               title="还没有作品"
               description="保存一次创作后，它会出现在这里，并且只留在这台设备。"
               action={
@@ -427,7 +436,14 @@ export function StudioOverview() {
                     {KIND_LABEL[project.kind]}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-body text-ink/95">{project.title}</div>
+                    <div className="flex items-center gap-2">
+                      <div className="truncate text-body text-ink/95">{project.title}</div>
+                      {project.shared ? (
+                        <span className="shrink-0 rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))]">
+                          共享
+                        </span>
+                      ) : null}
+                    </div>
                     <div className="mt-0.5 truncate text-meta text-muted/80">
                       {project.summary || '没有摘要'}
                     </div>
@@ -444,20 +460,22 @@ export function StudioOverview() {
               <SpotlightRing />
             </div>
           )}
+          </div>
         </section>
 
-        <aside className="flex h-full flex-col gap-4">
+        <aside className="flex min-h-0 flex-col gap-4">
           <section
             data-recent-chats=""
             data-spotlight=""
-            className="flex flex-1 flex-col rounded-card border border-[rgb(var(--copper)/0.55)] bg-[rgb(var(--copper)/0.34)] p-5 shadow-[var(--shadow-neu-sm)] backdrop-blur-xl"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-[rgb(var(--copper)/0.55)] bg-[rgb(var(--copper)/0.34)] p-5 shadow-[var(--shadow-neu-sm)] backdrop-blur-xl"
           >
-            <div className="flex items-baseline justify-between">
+            <div className="flex shrink-0 items-baseline justify-between">
               <h2 className="font-serif text-title text-ink">最近对话</h2>
               <span className="text-meta text-muted/65">
                 {summary.chatCount} 个
               </span>
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {summary.recentChats.length === 0 ? (
               <p className="mt-3 text-meta leading-relaxed text-muted/80">
                 还没有保存的对话。在对话页发第一句话，它会出现在这里。
@@ -485,6 +503,7 @@ export function StudioOverview() {
                 ))}
               </ul>
             )}
+            </div>
             <Link
               href="/studio/chat"
               className="mt-3 inline-flex items-center gap-1 text-meta text-[rgb(var(--accent))] hover:underline"

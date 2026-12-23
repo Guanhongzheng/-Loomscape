@@ -120,7 +120,7 @@ export function SlideHero() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <div className="relative mx-auto grid min-h-full w-full max-w-[1240px] content-center items-center grid-cols-1 gap-8 px-4 md:grid-cols-[minmax(0,1.55fr)_minmax(0,0.55fr)] md:gap-12 md:px-0">
+    <div className="intro-slide-prose relative mx-auto grid min-h-full w-full max-w-[1240px] content-center items-center grid-cols-1 gap-8 px-4 md:grid-cols-[minmax(0,1.55fr)_minmax(0,0.55fr)] md:gap-12 md:px-0">
       <div className="order-1 md:order-2">
         <div data-slide-reveal="hero-heading" className="md:flex md:flex-col md:items-end">
           <motion.div
@@ -268,7 +268,7 @@ export function SlideCapabilities() {
     );
 
   return (
-    <div className="relative mx-auto flex min-h-full w-full max-w-[1060px] flex-col justify-center gap-7 px-4 md:px-0">
+    <div className="intro-slide-prose relative mx-auto flex min-h-full w-full max-w-[1060px] flex-col justify-center gap-7 px-4 md:px-0">
       <div data-slide-reveal="capability-intro" className="text-center">
         <div className="flex justify-center">
           <Eyebrow>02 · 对话</Eyebrow>
@@ -440,7 +440,7 @@ const CLOUD_ITEMS = [
 
 export function SlideSocial() {
   return (
-    <div className="relative mx-auto flex min-h-full w-full max-w-[1200px] flex-col justify-center gap-5 px-4 md:px-0">
+    <div className="intro-slide-prose relative mx-auto flex min-h-full w-full max-w-[1200px] flex-col justify-center gap-5 px-4 md:px-0">
       <div
         data-slide-reveal="social-intro"
         className="flex items-center justify-between gap-4"
@@ -568,7 +568,7 @@ export function SlideSocial() {
 
 export function SlideAbout() {
   return (
-    <div className="relative mx-auto flex min-h-full w-full max-w-[1060px] flex-col justify-center gap-6 px-4 md:flex-col-reverse md:gap-4 md:px-0">
+    <div className="intro-slide-prose relative mx-auto flex min-h-full w-full max-w-[1060px] flex-col justify-center gap-6 px-4 md:flex-col-reverse md:gap-4 md:px-0">
       <div
         data-slide-reveal="about-copy"
         className="mx-auto flex w-full max-w-[980px] flex-col gap-3 md:flex-row md:items-end md:justify-between"

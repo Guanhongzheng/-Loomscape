@@ -15,6 +15,7 @@ import {
 import { AssetImage } from '@/components/asset-image';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState, Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
@@ -114,9 +115,11 @@ export default function ProjectTimelinePage() {
         })
       : '';
     if (
-      !window.confirm(
-        `恢复「${version?.title ?? '这个版本'}」${when ? `（${when}）` : ''}？当前状态会先保存为新的历史版本，不会丢失。`,
-      )
+      !(await confirmDialog({
+        title: '恢复历史版本',
+        description: `恢复「${version?.title ?? '这个版本'}」${when ? `（${when}）` : ''}？当前状态会先保存为新的历史版本，不会丢失。`,
+        confirmLabel: '恢复',
+      }))
     ) {
       return;
     }
@@ -186,6 +189,11 @@ export default function ProjectTimelinePage() {
               <span className="rounded-full border border-white/45 bg-white/25 px-2.5 py-1">
                 {KIND_LABEL[project.kind] ?? project.kind}
               </span>
+              {project.shared ? (
+                <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-2.5 py-1 text-[rgb(var(--accent))]">
+                  共享自 @{project.shared.ownerHandle}
+                </span>
+              ) : null}
               <span>创建于 {relativeTime(project.createdAt)}</span>
               <span>更新于 {relativeTime(project.updatedAt)}</span>
               <span>素材 {assets.length} 个</span>

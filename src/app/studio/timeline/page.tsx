@@ -13,17 +13,27 @@ import {
   MessagesSquare,
   Mic,
   RefreshCw,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import { EmptyState, WorkbenchHeader } from '@/components/studio/workbench';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { SpotlightRing } from '@/components/ui/spotlight';
 import { AssetImage } from '@/components/asset-image';
+import { toast } from '@/components/ui/toast';
+import { describeError } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
-import { listAssets, type AssetKind } from '@/lib/assets';
-import { listChats, type ChatSummary } from '@/lib/chats';
-import { listProjectSummaries, relativeTime, type ProjectKind, type ProjectSummary } from '@/lib/projects';
+import { deleteAsset, listAssets, type AssetKind } from '@/lib/assets';
+import { deleteChat, listChats, type ChatSummary } from '@/lib/chats';
+import {
+  deleteProject,
+  listProjectSummaries,
+  relativeTime,
+  type ProjectKind,
+  type ProjectSummary,
+} from '@/lib/projects';
 import {
   buildTimeline,
   filterTimelineItems,
@@ -91,6 +101,26 @@ export default function TimelinePage() {
     void load();
   }, [load, ready]);
 
+  const removeItem = async (item: TimelineItem) => {
+    const label = item.source === 'project' ? '作品' : item.source === 'chat' ? '对话' : '素材';
+    const ok = await confirmDialog({
+      title: `删除${label}`,
+      description: `删除${label}「${item.title}」？此操作不可撤销。`,
+      confirmLabel: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      if (item.source === 'project') await deleteProject(item.id);
+      else if (item.source === 'chat') await deleteChat(item.id);
+      else await deleteAsset(item.id);
+      await load();
+      toast('已从时间线删除', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
+    }
+  };
+
   const items = useMemo(
     () => buildTimeline({ projects, chats, assets }),
     [projects, chats, assets],
@@ -112,7 +142,6 @@ export default function TimelinePage() {
       <WorkbenchHeader
         index="05"
         title="时间线"
-        description="作品、对话与素材按时间汇成一条线；这些内容全部来自这台设备。"
         actions={
           <Button variant="soft" size="sm" onClick={() => void load()} disabled={loading || !user}>
             <RefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
@@ -195,6 +224,11 @@ export default function TimelinePage() {
                           <span className="min-w-0 truncate text-body font-medium text-ink">
                             {item.title}
                           </span>
+                          {item.shared ? (
+                            <span className="shrink-0 rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))]">
+                              共享
+                            </span>
+                          ) : null}
                           <span className="ml-auto shrink-0 text-micro text-muted/55">
                             {item.meta}
                             {item.assetCount ? ` · ${item.assetCount} 个素材` : ''}
@@ -212,7 +246,6 @@ export default function TimelinePage() {
                           <ArrowRight size={14} aria-hidden />
                         </span>
                       ) : null}
-                      <SpotlightRing />
                     </>
                   );
                   const rowClass =
@@ -224,15 +257,30 @@ export default function TimelinePage() {
                       className="render-lazy relative"
                     >
                       <span className="absolute -left-[25px] top-[18px] h-2 w-2 rounded-full bg-[rgb(var(--accent))] ring-4 ring-[rgb(var(--paper))]" />
-                      {item.href ? (
-                        <Link href={item.href} className={rowClass} {...rowProps}>
-                          {content}
-                        </Link>
-                      ) : (
-                        <div className={rowClass} {...rowProps}>
-                          {content}
-                        </div>
-                      )}
+                      <div className={rowClass} {...rowProps}>
+                        {item.href ? (
+                          <Link
+                            href={item.href}
+                            className="flex min-w-0 flex-1 items-start gap-3"
+                          >
+                            {content}
+                          </Link>
+                        ) : (
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
+                            {content}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void removeItem(item)}
+                          aria-label={`删除 ${item.title}`}
+                          title="删除"
+                          className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted/40 transition-colors hover:bg-[#a24a3f]/10 hover:text-[#a24a3f]"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                        <SpotlightRing />
+                      </div>
                     </li>
                   );
                 })}
