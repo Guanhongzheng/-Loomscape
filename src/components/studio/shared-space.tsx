@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, RefreshCw, Share2 } from 'lucide-react';
+import { ChevronDown, Loader2, Plus, RefreshCw, Share2 } from 'lucide-react';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 import { Button } from '@/components/ui/button';
 import { Select, Textarea } from '@/components/ui/field';
-import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
+import { InPlaceExpand } from '@/components/ui/in-place-expand';
+import { WorkbenchHeader } from '@/components/studio/workbench';
 import { SharedPostCard } from '@/components/studio/shared-post-card';
 import { SharedWorkCard } from '@/components/studio/shared-work-card';
 import { toast } from '@/components/ui/toast';
 import { usePreferences } from '@/lib/preferences-store';
 import { useAuth } from '@/lib/auth';
+import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { getSupabase } from '@/lib/supabase';
 import {
@@ -46,6 +48,7 @@ export function SharedSpace() {
   const [postDraft, setPostDraft] = useState('');
   const [postWorkId, setPostWorkId] = useState('');
   const [postBusy, setPostBusy] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
@@ -200,6 +203,7 @@ export function SharedSpace() {
       });
       setPostDraft('');
       setPostWorkId('');
+      setComposerOpen(false);
       toast(workId ? '动态已发布，附带创作已分享' : '动态已发布', 'success');
       await refresh();
     } catch (cause) {
@@ -301,42 +305,62 @@ export function SharedSpace() {
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <Panel title="新建动态" className="mb-5">
-          <div className="space-y-3">
-            <Textarea
-              rows={3}
-              value={postDraft}
-              maxLength={2000}
-              onChange={(event) => setPostDraft(event.target.value)}
-              placeholder="分享一条动态…"
-              aria-label="动态内容"
+        <div className="mb-5">
+          <Button
+            variant="primary"
+            size="sm"
+            aria-expanded={composerOpen}
+            aria-controls="shared-post-composer"
+            onClick={() => setComposerOpen((open) => !open)}
+          >
+            <Plus size={13} />
+            新建动态
+            <ChevronDown
+              size={13}
+              className={cn('transition-transform duration-300', composerOpen && 'rotate-180')}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                value={postWorkId}
-                onChange={(event) => setPostWorkId(event.target.value)}
-                aria-label="附带创作内容"
-                className="min-w-[220px] flex-1"
-              >
-                <option value="">不附带创作内容</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    附带创作：{project.title}
-                  </option>
-                ))}
-              </Select>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={postBusy || !postDraft.trim()}
-                onClick={() => void createPost()}
-              >
-                {postBusy ? <Loader2 size={12} className="animate-spin" /> : null}
-                发布动态
-              </Button>
+          </Button>
+
+          <InPlaceExpand open={composerOpen} id="shared-post-composer" className="mt-3">
+            <div className="neu rounded-card p-5 md:p-6">
+              <div className="space-y-3">
+                <Textarea
+                  autoFocus
+                  rows={3}
+                  value={postDraft}
+                  maxLength={2000}
+                  onChange={(event) => setPostDraft(event.target.value)}
+                  placeholder="分享一条动态…"
+                  aria-label="动态内容"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    value={postWorkId}
+                    onChange={(event) => setPostWorkId(event.target.value)}
+                    aria-label="附带创作内容"
+                    className="min-w-[220px] flex-1"
+                  >
+                    <option value="">不附带创作内容</option>
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        附带创作：{project.title}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={postBusy || !postDraft.trim()}
+                    onClick={() => void createPost()}
+                  >
+                    {postBusy ? <Loader2 size={12} className="animate-spin" /> : null}
+                    发布动态
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
-        </Panel>
+          </InPlaceExpand>
+        </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <section>
