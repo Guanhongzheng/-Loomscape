@@ -575,10 +575,10 @@ export default function ChatWorkbench() {
         : '云端 · 未配置';
 
   return (
-    <div className="chat-page">
+    <div className="chat-page xl:flex xl:h-full xl:min-h-0 xl:flex-col">
       <WorkbenchHeader index="02" title="对话" />
 
-      <div className="grid grid-cols-1 gap-5 xl:h-[calc(100dvh-14rem)] xl:min-h-[520px] xl:grid-cols-[240px_minmax(0,1fr)_270px]">
+      <div className="grid min-h-0 grid-cols-1 gap-5 xl:flex-1 xl:min-h-0 xl:grid-cols-[240px_minmax(0,1fr)_270px]">
         <div className="order-2 flex min-h-0 flex-col xl:order-1 xl:h-full">
           <ChatSessionPanel
             sessions={sessions}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Loader2, Plus, RefreshCw, Share2 } from 'lucide-react';
+import { ChevronDown, FolderKanban, Loader2, Plus, RefreshCw, Share2 } from 'lucide-react';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 import { Button } from '@/components/ui/button';
 import { Select, Textarea } from '@/components/ui/field';
@@ -49,6 +49,7 @@ export function SharedSpace() {
   const [postWorkId, setPostWorkId] = useState('');
   const [postBusy, setPostBusy] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [myWorksOpen, setMyWorksOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
@@ -228,6 +229,60 @@ export function SharedSpace() {
     }
   };
 
+  const myWorksList =
+    projects.length === 0 ? (
+      <p className="text-small leading-relaxed text-muted">
+        还没有可分享的作品，先在创作页保存一件。
+      </p>
+    ) : (
+      <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+        {projects.map((project) => {
+          const sharedWork = ownShared.get(project.id);
+          const busy = busyProject === project.id;
+          return (
+            <li
+              key={project.id}
+              className="rounded-card border border-white/55 bg-white/30 px-4 py-3 backdrop-blur-md"
+            >
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 rounded-full border border-white/55 bg-white/40 px-2 py-0.5 text-micro text-muted/75">
+                      {KIND_LABEL[project.kind] ?? project.kind}
+                    </span>
+                    <Link
+                      href={`/studio/timeline/${project.id}`}
+                      className="min-w-0 truncate text-body font-medium text-ink hover:text-[rgb(var(--accent))]"
+                    >
+                      {project.title}
+                    </Link>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-meta leading-relaxed text-muted/80">
+                    {project.summary || '还没有摘要'}
+                  </p>
+                  <p className="mt-1 text-micro text-muted/55">
+                    更新于 {relativeTime(project.updatedAt)}
+                    {sharedWork ? ' · 已分享' : ''}
+                  </p>
+                </div>
+                <Button
+                  variant={sharedWork ? 'ghost' : 'soft'}
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    sharedWork ? void unshareProject(project.id) : void shareProject(project)
+                  }
+                >
+                  {busy ? <Loader2 size={12} className="animate-spin" /> : null}
+                  {sharedWork ? '取消分享' : '分享到空间'}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+
   const header = (
     <WorkbenchHeader
       index="06"
@@ -306,20 +361,45 @@ export function SharedSpace() {
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         <div className="mb-5">
-          <Button
-            variant="primary"
-            size="sm"
-            aria-expanded={composerOpen}
-            aria-controls="shared-post-composer"
-            onClick={() => setComposerOpen((open) => !open)}
-          >
-            <Plus size={13} />
-            新建动态
-            <ChevronDown
-              size={13}
-              className={cn('transition-transform duration-300', composerOpen && 'rotate-180')}
-            />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              aria-expanded={composerOpen}
+              aria-controls="shared-post-composer"
+              onClick={() => {
+                setMyWorksOpen(false);
+                setComposerOpen((open) => !open);
+              }}
+            >
+              <Plus size={13} />
+              新建动态
+              <ChevronDown
+                size={13}
+                className={cn('transition-transform duration-300', composerOpen && 'rotate-180')}
+              />
+            </Button>
+            <Button
+              variant="soft"
+              size="sm"
+              aria-expanded={myWorksOpen}
+              aria-controls="shared-my-works"
+              onClick={() => {
+                setComposerOpen(false);
+                setMyWorksOpen((open) => !open);
+              }}
+            >
+              <FolderKanban size={13} />
+              我的作品
+              <span className="rounded-full border border-white/55 bg-white/30 px-1.5 py-0.5 text-micro text-muted/80">
+                {projects.length} 件
+              </span>
+              <ChevronDown
+                size={13}
+                className={cn('transition-transform duration-300', myWorksOpen && 'rotate-180')}
+              />
+            </Button>
+          </div>
 
           <InPlaceExpand open={composerOpen} id="shared-post-composer" className="mt-3">
             <div className="neu rounded-card p-5 md:p-6">
@@ -360,69 +440,12 @@ export function SharedSpace() {
               </div>
             </div>
           </InPlaceExpand>
+          <InPlaceExpand open={myWorksOpen} id="shared-my-works" className="mt-3">
+            <div className="neu rounded-card p-5 md:p-6">{myWorksList}</div>
+          </InPlaceExpand>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section>
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="text-section font-medium text-ink">我的作品</h2>
-              <span className="text-meta text-muted/65">{projects.length} 件</span>
-            </div>
-            {projects.length === 0 ? (
-              <p className="text-small leading-relaxed text-muted">
-                还没有可分享的作品，先在创作页保存一件。
-              </p>
-            ) : (
-              <ul className="space-y-2.5">
-                {projects.map((project) => {
-                  const sharedWork = ownShared.get(project.id);
-                  const busy = busyProject === project.id;
-                  return (
-                    <li
-                      key={project.id}
-                      className="rounded-card border border-white/55 bg-white/30 px-4 py-3 backdrop-blur-md"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="shrink-0 rounded-full border border-white/55 bg-white/40 px-2 py-0.5 text-micro text-muted/75">
-                              {KIND_LABEL[project.kind] ?? project.kind}
-                            </span>
-                            <Link
-                              href={`/studio/timeline/${project.id}`}
-                              className="min-w-0 truncate text-body font-medium text-ink hover:text-[rgb(var(--accent))]"
-                            >
-                              {project.title}
-                            </Link>
-                          </div>
-                          <p className="mt-1 line-clamp-2 text-meta leading-relaxed text-muted/80">
-                            {project.summary || '还没有摘要'}
-                          </p>
-                          <p className="mt-1 text-micro text-muted/55">
-                            更新于 {relativeTime(project.updatedAt)}
-                            {sharedWork ? ' · 已分享' : ''}
-                          </p>
-                        </div>
-                        <Button
-                          variant={sharedWork ? 'ghost' : 'soft'}
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            sharedWork ? void unshareProject(project.id) : void shareProject(project)
-                          }
-                        >
-                          {busy ? <Loader2 size={12} className="animate-spin" /> : null}
-                          {sharedWork ? '取消分享' : '分享到空间'}
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section>
+        <section>
             <div className="mb-3 flex items-baseline justify-between">
               <h2 className="text-section font-medium text-ink">空间动态</h2>
               <span className="text-meta text-muted/65">{posts.length} 条</span>
@@ -432,7 +455,7 @@ export function SharedSpace() {
                 还没有动态，发布第一条吧。
               </p>
             ) : (
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 {posts.map((post) => {
                   const own = post.ownerId === cloudUser.id;
                   return (
@@ -451,8 +474,7 @@ export function SharedSpace() {
                 })}
               </div>
             )}
-          </section>
-        </div>
+        </section>
 
         <section className="mt-6">
           <div className="mb-3 flex items-baseline justify-between">

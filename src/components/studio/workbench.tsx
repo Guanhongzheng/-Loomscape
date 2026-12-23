@@ -24,7 +24,12 @@ export function WorkbenchHeader({
   }, [setStudioTitle, title]);
 
   return (
-    <div className="mb-5 flex shrink-0 flex-wrap items-start justify-between gap-3">
+    <div
+      className={cn(
+        'flex shrink-0 flex-wrap items-start justify-between gap-3',
+        description || actions ? 'mb-5' : 'mb-0',
+      )}
+    >
       <div className="min-w-0">
         <h1 className="sr-only">{title}</h1>
         {description ? <p className="max-w-[78ch] text-body text-muted">{description}</p> : null}

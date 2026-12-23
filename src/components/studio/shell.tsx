@@ -115,6 +115,14 @@ export function StudioShell({
     pathname === '/studio/social' ||
     pathname === '/studio/shared' ||
     pathname.startsWith('/studio/social/friend/');
+  const fullBleed =
+    pathname === '/studio' ||
+    pathname === '/studio/create' ||
+    pathname === '/studio/chat' ||
+    pathname === '/studio/timeline' ||
+    pathname.startsWith('/studio/timeline/') ||
+    pathname === '/studio/shared';
+  const fillViewport = pathname === '/studio/chat';
   const viewportLocked = fixedViewport && !gated;
   const progress = active ? Math.round((models[active.id]?.progress ?? 0) * 100) : 0;
   const current = DOCK.find((item) =>
@@ -411,8 +419,12 @@ export function StudioShell({
           <div
             key={pathname}
             className={cn(
-              'page-enter mx-auto w-full max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-10',
+              'page-enter mx-auto w-full',
+              fullBleed && !gated
+                ? 'max-w-none p-0'
+                : 'max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-10',
               fixedViewport && 'flex h-full min-h-0 flex-col',
+              fillViewport && !gated && 'xl:flex xl:h-full xl:min-h-0 xl:flex-col',
             )}
           >
             {children}

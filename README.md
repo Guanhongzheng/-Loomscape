@@ -87,7 +87,7 @@ npm run dev
 
 `npm run test:perf` 现在同时检查总览启动、最长长任务、对话切换和时间线路由预算；`npm run test:perf` 需要先有生产构建产物。
 
-按钮、卡片、间距、字体层级与可访问性约定见 [docs/design-system.md](docs/design-system.md)。RAG 记忆与索引的长周期改造计划见 [docs/rag-memory-plan.md](docs/rag-memory-plan.md)。
+按钮、卡片、间距、字体层级与可访问性约定见 [docs/design-system.md](docs/design-system.md)。RAG 记忆与索引的长周期改造计划见 [docs/rag-memory-plan.md](docs/rag-memory-plan.md)。社交与共享空间的后续建议与阶段计划见 [docs/social-shared-plan.md](docs/social-shared-plan.md)。
 
 ### 可选：服务端默认凭据
 
