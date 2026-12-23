@@ -38,7 +38,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ButtonLink } from '@/components/ui/button-link';
 import { useMagneticMotion } from '@/components/ui/magnetic';
 import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { NavActivePill } from '@/components/ui/nav-active-pill';
@@ -599,12 +598,6 @@ export default function SettingsPage() {
       <WorkbenchHeader
         index="08"
         title="设置"
-        actions={
-          <ButtonLink href="/studio/settings/eval" variant="outline" size="sm">
-            <Gauge size={13} strokeWidth={1.7} />
-            模型评测
-          </ButtonLink>
-        }
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
@@ -674,7 +667,6 @@ export default function SettingsPage() {
           <Panel
             id="appearance"
             title="色卡"
-            hint="选择后立即更新首页与工作台的整体配色，并保存在这台设备。"
             className="scroll-mt-6"
           >
             <PalettePicker />

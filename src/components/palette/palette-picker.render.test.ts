@@ -13,6 +13,6 @@ describe('color card picker', () => {
     expect(html).toContain('role="group"');
     expect(html).toContain('aria-label="色卡"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('当前使用');
+    expect(html).not.toContain('当前使用');
   });
 });

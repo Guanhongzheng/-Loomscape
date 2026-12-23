@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, LogOut, UserRound } from 'lucide-react';
+import { Check, Copy, UserRound } from 'lucide-react';
 import { profileDisplayName, type Profile } from '@/lib/auth';
 import { useMagneticMotion } from '@/components/ui/magnetic';
 
@@ -19,13 +19,11 @@ export function SidebarProfile({
   user,
   onProfile,
   onLogin,
-  onLogout,
   compact = false,
 }: {
   user: Profile | null;
   onProfile: () => void;
   onLogin: () => void;
-  onLogout: () => void;
   compact?: boolean;
 }) {
   const name = profileDisplayName(user) || '未登录';
@@ -150,16 +148,6 @@ export function SidebarProfile({
               登录 / 注册
             </button>
           )}
-          {user ? (
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="退出登录"
-              className="grid h-7 w-8 place-items-center rounded-full border border-[rgb(var(--ink))]/10 text-muted transition-colors hover:bg-[rgb(var(--ink))]/[0.08] hover:text-ink"
-            >
-              <LogOut size={12} strokeWidth={1.8} />
-            </button>
-          ) : null}
         </div>
 
         {user?.guest ? (

@@ -1,7 +1,7 @@
 'use client';
 
 import { Check } from 'lucide-react';
-import { PALETTES, paletteById, paletteSwatches } from '@/lib/palette';
+import { PALETTES, paletteSwatches } from '@/lib/palette';
 import { usePalette } from '@/lib/palette-store';
 import { cn } from '@/lib/cn';
 
@@ -13,7 +13,6 @@ import { cn } from '@/lib/cn';
 export function PalettePicker({ className }: { className?: string }) {
   const activeId = usePalette((state) => state.id);
   const setPalette = usePalette((state) => state.setPalette);
-  const active = paletteById(activeId);
 
   return (
     <div className={cn('space-y-4', className)}>
@@ -128,12 +127,6 @@ export function PalettePicker({ className }: { className?: string }) {
           );
         })}
       </div>
-
-      <p className="flex items-center gap-1.5 text-meta leading-relaxed text-muted/70">
-        <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--accent))]" />
-        当前使用 <span className="text-ink/80">{active.name}</span>
-        ，切换后立即生效并保存在这台设备。
-      </p>
     </div>
   );
 }

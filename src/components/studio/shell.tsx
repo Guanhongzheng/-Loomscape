@@ -72,6 +72,7 @@ export function StudioShell({
   const pageTitle = useStudioTitle((state) => state.title);
   const unread = useUnread((state) => unreadTotal(state));
   const loadUnread = useUnread((state) => state.load);
+  const logoutMagnetic = useMagneticMotion<HTMLButtonElement>();
 
   useEffect(() => {
     loadUnread();
@@ -251,10 +252,6 @@ export function StudioShell({
             user={user}
             onProfile={() => router.push('/studio/profile')}
             onLogin={() => setAuthOpen(true)}
-            onLogout={() => {
-              useUnread.getState().reset();
-              logout();
-            }}
           />
         </div>
 
@@ -399,6 +396,7 @@ export function StudioShell({
               type="button"
               onClick={exitToHome}
               aria-label="退出登录"
+              {...logoutMagnetic}
               className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-small text-muted transition-colors hover:bg-[rgb(var(--sunken))]/60 hover:text-ink"
             >
               <LogOut size={12.5} strokeWidth={1.8} />

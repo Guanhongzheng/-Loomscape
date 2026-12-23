@@ -598,6 +598,20 @@ async function run() {
   await page.goto(base + '/studio/settings', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
 
+  const settingsCleanup = await page.evaluate(() => ({
+    folderEvalLinks: document.querySelectorAll('a[href="/studio/settings/eval"]').length,
+    logoutButtons: document.querySelectorAll('button[aria-label="退出登录"]').length,
+    paletteCurrentCopy: document.body.innerText.includes('当前使用'),
+    paletteSwitchCopy: document.body.innerText.includes('切换后立即生效并保存在这台设备'),
+  }));
+  check('设置页右上角不重复显示模型评测按钮', settingsCleanup.folderEvalLinks === 1, `links=${settingsCleanup.folderEvalLinks}`);
+  check('工作台只保留一个退出登录按钮', settingsCleanup.logoutButtons === 1, `buttons=${settingsCleanup.logoutButtons}`);
+  check(
+    '设置页不再显示色卡当前使用小字',
+    !settingsCleanup.paletteCurrentCopy && !settingsCleanup.paletteSwitchCopy,
+    JSON.stringify(settingsCleanup),
+  );
+
   const provider = page.locator('select').filter({ hasText: 'Anthropic Claude' }).first();
   await provider.selectOption({ label: 'DeepSeek' });
   await page.waitForTimeout(300);

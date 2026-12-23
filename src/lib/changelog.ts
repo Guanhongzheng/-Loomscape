@@ -9,6 +9,16 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.1',
+    date: '2026-12-23',
+    items: [
+      { kind: 'fix', text: '移除个人中心右侧重复退出按钮，右上角退出登录加入磁吸' },
+      { kind: 'fix', text: '设置页移除右上角模型评测按钮，仅保留本机性能入口' },
+      { kind: 'fix', text: '移除设置页色卡区域的重复小字' },
+      { kind: 'refactor', text: 'README 精简为面向使用者的产品与部署说明' },
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-23',
     items: [
