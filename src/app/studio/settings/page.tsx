@@ -1437,6 +1437,7 @@ function SecretInput({
 }) {
   const [visible, setVisible] = useState(false);
   const configured = Boolean(defaultKey?.configured);
+  const hasValue = value.trim().length > 0;
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -1469,8 +1470,12 @@ function SecretInput({
       {defaultKey?.env.length ? (
         <p className="mt-1 text-micro leading-relaxed text-muted/65">
           {configured
-            ? `服务器已提供默认 Key（${defaultKey.source}）；留空即可使用。`
-            : `服务器未配置默认 Key；可设置 ${defaultKey.env.join(' 或 ')}。`}
+            ? hasValue
+              ? '服务器默认 Key 已配置；当前使用本机填写的 Key。'
+              : `服务器默认 Key 已配置（${defaultKey.source}）；留空即可使用。`
+            : hasValue
+              ? '已填写本机 API Key；点击保存后生效。'
+              : '未配置服务器默认 Key；直接填写上方 API Key 后保存即可使用。'}
         </p>
       ) : null}
     </div>

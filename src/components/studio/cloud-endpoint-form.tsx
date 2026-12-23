@@ -31,6 +31,7 @@ export function CloudEndpointForm({
   defaultKey?: ProviderKeyStatus;
 }) {
   const preset = PRESETS.text.find((item) => item.id === draft.preset);
+  const hasValue = draft.apiKey.trim().length > 0;
 
   const patch = (next: Partial<Endpoint>) => onChange({ ...draft, ...next });
 
@@ -125,8 +126,12 @@ export function CloudEndpointForm({
           {defaultKey?.env.length ? (
             <p className="mt-1 text-micro leading-relaxed text-muted/65">
               {defaultKey.configured
-                ? `服务器已提供默认 Key（${defaultKey.source}）；留空即可使用。`
-                : `服务器未配置默认 Key；可设置 ${defaultKey.env.join(' 或 ')}。`}
+                ? hasValue
+                  ? '服务器默认 Key 已配置；当前使用本机填写的 Key。'
+                  : `服务器默认 Key 已配置（${defaultKey.source}）；留空即可使用。`
+                : hasValue
+                  ? '已填写本机 API Key；点击“保存并使用”后生效。'
+                  : '未配置服务器默认 Key；直接填写上方 API Key 后保存即可使用。'}
             </p>
           ) : null}
         </div>

@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.11.1`
+- 版本：`0.11.2`
 - 许可证：MIT
 
 ## 功能
@@ -59,7 +59,7 @@ OPEN_SOURCE_API_KEY=
 SILICONFLOW_API_KEY=
 ```
 
-填入后，设置页的外部端点会显示“默认开源 Key”，浏览器中的 API Key 可以留空；需要覆盖时仍可在设置页填写自己的 Key。本地开发时写入 `.env.local`，部署时在平台的配置中心或环境变量中设置同名变量即可。真实 Key 不要提交到仓库。
+填入后，设置页的外部端点会显示“默认开源 Key”，浏览器中的 API Key 可以留空；没有服务器默认 Key 时，直接在通道的 API Key 输入框填写并保存即可使用。需要覆盖时也可以在那里填写自己的 Key。本地开发时写入 `.env.local`，部署时在平台的配置中心或环境变量中设置同名变量即可。真实 Key 不要提交到仓库。
 
 文本模型默认仍使用 OpenAI 预设，可在 `设置 → 模型与连接` 中选择 OpenAI、Anthropic、Gemini、智谱、DeepSeek、SiliconFlow 或自建兼容端点。
 

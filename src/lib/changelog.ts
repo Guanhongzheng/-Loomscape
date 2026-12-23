@@ -9,6 +9,13 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.2',
+    date: '2026-12-23',
+    items: [
+      { kind: 'fix', text: '明确 API Key 提示：未配置服务器默认 Key 时可直接填写本机 Key 后保存使用' },
+    ],
+  },
+  {
     version: '0.11.1',
     date: '2026-12-23',
     items: [
