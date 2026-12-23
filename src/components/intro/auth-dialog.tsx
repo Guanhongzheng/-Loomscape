@@ -126,9 +126,13 @@ export function AuthDialog({
       description="云端账号用于跨设备同步社交；作品与密钥仍保存在当前浏览器。"
     >
       {!cloudConfigured ? (
-        <p className="rounded-lg bg-[rgb(var(--sunken))] px-3 py-2.5 text-small leading-relaxed text-ink/75">
-          云端账号尚未配置，当前只能以访客身份继续。
-        </p>
+        <div className="rounded-lg bg-[rgb(var(--sunken))] px-3 py-2.5 text-small leading-relaxed text-ink/75">
+          <p>云端账号尚未配置，当前只能以访客身份继续。</p>
+          <p className="mt-1 text-meta text-muted/80">
+            请在项目根目录的 `.env` 或 `.env.local` 中设置 `NEXT_PUBLIC_SUPABASE_URL` 与
+            `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`，然后重启开发服务。
+          </p>
+        </div>
       ) : (
         <>
           <Segmented

@@ -56,6 +56,8 @@ npm run dev
 
 打开 <http://localhost:3000>。
 
+仓库根目录的 `.env` 已包含这个项目公开的 Supabase 客户端配置（URL 与 publishable key），因此克隆或下载后无需再找 key，即可注册、登录云端账号并使用云端社交。`.env` 只放公开的 `NEXT_PUBLIC_` 值；私有密钥请放在仍被 git 忽略的 `.env.local`。
+
 首页是五屏叙事（封面 + 创作 / 对话 / 社交 / 光标）。进入工作台需要登录云端账号或以访客身份继续；工作台位于 `/studio/*`，也可以直接访问 `/studio/create`。
 
 首页右上角的「色卡」或工作台的 `设置 → 外观 → 色卡` 提供六套整体配色（月砂、雾海、青岚、暮金、绯梅、石墨）。切换会同时更新首页、工作台与登录浮层的配色，立即生效并记住在当前浏览器。
@@ -89,13 +91,15 @@ npm run dev
 
 ### 可选：服务端默认凭据
 
+仓库自带的 `.env` 已让云端注册/登录开箱可用。只有需要添加模型默认密钥，或切换到自己的 Supabase 项目时，才需要复制 `.env.example` 到 `.env.local`。示例文件已经带上本项目的公开 Supabase 配置，复制后不会丢失云端登录能力。
+
 ```bash
 cp .env.example .env.local
 # Windows PowerShell:
 # Copy-Item .env.example .env.local
 ```
 
-然后填入需要的变量。**不要把 `.env.local` 提交到仓库。**
+然后填入需要的变量。**不要把 `.env.local` 提交到仓库；`.env` 中只能放公开的 `NEXT_PUBLIC_` 配置。**
 
 ```dotenv
 OPENAI_BASE_URL=https://api.openai.com/v1
@@ -123,7 +127,7 @@ SPEECH_MODEL=whisper-1
 
 ### 云端账号与社交（Supabase）
 
-主登录、云端资料和社交依赖 Supabase；未配置时只能以访客模式使用本地功能。环境变量、数据库迁移与 Auth 回跳地址见 [supabase/README.md](supabase/README.md)。
+主登录、云端资料和社交依赖 Supabase。仓库的 `.env` 已提供本项目的公开客户端配置，克隆后即可注册/登录；如果换成自己的 Supabase 项目，再修改 `.env` 或 `.env.local` 中的 `NEXT_PUBLIC_` 变量。环境变量、数据库迁移与 Auth 回跳地址见 [supabase/README.md](supabase/README.md)。
 
 云端账号下提供：
 
@@ -444,7 +448,7 @@ npm run verify
 npm run test:e2e
 ```
 
-请勿提交 `.env.local`、`public/runtime`、`.next`、`.artifacts`、模型权重、截图或本地备份 JSON。
+请勿提交 `.env.local`、`public/runtime`、`.next`、`.artifacts`、模型权重、截图或本地备份 JSON。`.env` 只包含公开的 `NEXT_PUBLIC_` 客户端配置。
 
 ## License
 

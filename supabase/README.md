@@ -4,7 +4,9 @@
 
 ## 1. 环境变量
 
-在 `.env.local`（已被 git 忽略）中设置：
+仓库根目录的 `.env` 已提交本项目的公开客户端配置（`NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`），所以新克隆的电脑可以直接打开登录框注册/登录云端账号。`.env` 中的这两个值会进入浏览器 bundle，不应放 secret key。
+
+需要私有服务端密钥或切换到自己的 Supabase 项目时，在 `.env.local`（已被 git 忽略）中覆盖：
 
 ```dotenv
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co

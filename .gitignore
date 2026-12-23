@@ -22,8 +22,7 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env
-.env
+# env: .env carries public client defaults; .env.local carries machine secrets
 .env*.local
 
 # tooling
