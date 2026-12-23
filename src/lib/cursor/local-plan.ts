@@ -57,6 +57,36 @@ export function localPlanFor(raw: string): CursorAction[] {
       });
       continue;
     }
+    const click = part.match(/^(?:点击|点一下|按下|按)\s*(.+)$/);
+    if (click?.[1]) {
+      pushUnique(actions, {
+        action: 'click',
+        target: click[1].replace(/[。.!！]$/, '').trim().slice(0, 100),
+      });
+      continue;
+    }
+    const fillField = part.match(
+      /^(?:把|将|给)?\s*(.+?)\s*(?:填成|填入|改成|改为|设为|设置为)\s*(.+)$/,
+    );
+    if (fillField?.[1] && fillField[2]) {
+      pushUnique(actions, {
+        action: 'fill',
+        target: fillField[1].trim().slice(0, 100),
+        value: fillField[2].trim().slice(0, 800),
+      });
+      continue;
+    }
+    const select = part.match(
+      /^(?:把|将)?\s*(.+?)\s*(?:选择为|选为|切换为|选择|选中)\s*(.+)$/,
+    );
+    if (select?.[1] && select[2]) {
+      pushUnique(actions, {
+        action: 'select',
+        target: select[1].trim().slice(0, 100),
+        value: select[2].trim().slice(0, 800),
+      });
+      continue;
+    }
 
     if (/设置/.test(part)) {
       pushUnique(actions, { action: 'openSettings' });

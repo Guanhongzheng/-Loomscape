@@ -180,10 +180,9 @@ export default function ProfileCenterPage() {
         description="账号资料、本机创作，以及你在共享空间里留下的内容。"
       />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-5">
-          <section className="relative overflow-hidden rounded-card border border-white/60 bg-white/35 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
-            <div className="profile-cover relative h-32 overflow-hidden sm:h-36">
+      <div className="space-y-5">
+          <section className="overflow-hidden rounded-card border border-white/60 bg-white/35 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+            <div className="profile-cover relative h-28 overflow-hidden sm:h-32">
               <div
                 aria-hidden="true"
                 className="absolute inset-0 opacity-70"
@@ -195,8 +194,8 @@ export default function ProfileCenterPage() {
                 }}
               />
             </div>
-            <div className="relative -mt-12 flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:px-7">
-              <span className="profile-avatar grid h-[88px] w-[88px] shrink-0 place-items-center overflow-hidden rounded-full border-[3px] border-white/85 font-serif text-title text-[rgb(var(--accent))] shadow-[0_18px_34px_-18px_rgba(0,0,0,0.8)]">
+            <div className="flex flex-col items-center gap-4 px-5 pb-6 pt-5 text-center sm:flex-row sm:items-center sm:px-7 sm:text-left">
+              <span className="profile-avatar grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border-[3px] border-white/85 font-serif text-title text-[rgb(var(--accent))] shadow-[0_18px_34px_-18px_rgba(0,0,0,0.8)]">
                 {user.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatar} alt="" className="h-full w-full object-cover" />
@@ -204,14 +203,14 @@ export default function ProfileCenterPage() {
                   initialOf(shownName)
                 )}
               </span>
-              <div className="min-w-0 flex-1 sm:pb-0.5">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                   <h2 className="truncate font-serif text-title text-ink">{shownName}</h2>
                   <span className="rounded-full border border-[rgb(var(--accent))]/35 px-2 py-0.5 text-micro text-[rgb(var(--accent))]">
                     {user.guest ? '访客' : '云端'}
                   </span>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-meta tracking-[0.08em] text-muted/70">
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2 font-mono text-meta tracking-[0.08em] text-muted/70 sm:justify-start">
                   <span>@{user.uid}</span>
                   <button
                     type="button"
@@ -227,7 +226,7 @@ export default function ProfileCenterPage() {
                   {user.bio?.trim() ? `「${user.bio.trim()}」` : '还没有个签'}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2 sm:pb-0.5">
+              <div className="flex shrink-0 flex-wrap justify-center gap-2">
                 <ButtonLink href="/studio/profile/edit" variant="primary" size="sm">
                   <Pencil size={12} />
                   编辑资料
@@ -351,45 +350,6 @@ export default function ProfileCenterPage() {
               </div>
             )}
           </Panel>
-        </div>
-
-        <aside className="space-y-5">
-          <Panel title="账号" hint="身份与本地优先说明">
-            <dl className="space-y-3 text-meta">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted/65">状态</dt>
-                <dd className="text-ink/80">{user.guest ? '访客 · 仅本机' : '云端账号'}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted/65">背景</dt>
-                <dd className="text-ink/80">作品与记忆保存在这台设备</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted/65">云端 UID</dt>
-                <dd className="font-mono text-ink/80">@{user.uid}</dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-meta leading-relaxed text-muted/60">
-              {user.guest
-                ? '访客账号也能创作和分享；登录云端账号后，分享内容会同步到其他设备。'
-                : '共享空间里的作品和动态属于你的云端账号；本机作品仍只保存在这台设备。'}
-            </p>
-          </Panel>
-
-          <Panel title="快捷入口" hint="继续创作或管理云端社交">
-            <div className="grid gap-2">
-              <ButtonLink href="/studio/create" variant="soft" size="sm">
-                继续创作
-              </ButtonLink>
-              <ButtonLink href="/studio/shared" variant="soft" size="sm">
-                我的共享空间
-              </ButtonLink>
-              <ButtonLink href="/studio/social" variant="soft" size="sm">
-                好友与群聊
-              </ButtonLink>
-            </div>
-          </Panel>
-        </aside>
       </div>
 
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />

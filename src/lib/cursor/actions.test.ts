@@ -10,6 +10,9 @@ describe('cursor action protocol', () => {
     expect(isCursorAction({ action: 'highlight', target: '标题' })).toBe(true);
     expect(isCursorAction({ action: 'scrollTo', target: '工作台' })).toBe(true);
     expect(isCursorAction({ action: 'openSettings' })).toBe(true);
+    expect(isCursorAction({ action: 'click', target: '设置' })).toBe(true);
+    expect(isCursorAction({ action: 'fill', target: '昵称', value: '夜班' })).toBe(true);
+    expect(isCursorAction({ action: 'select', target: '语气', value: '克制' })).toBe(true);
   });
 
   it('rejects scripts, external URLs and unknown tools', () => {
@@ -67,6 +70,9 @@ describe('cursor action protocol', () => {
       },
       highlight: () => true,
       scrollTo: () => true,
+      click: () => true,
+      fill: async () => true,
+      select: async () => true,
       askPage: () => calls.push('ask'),
     };
 

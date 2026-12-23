@@ -9,6 +9,18 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: 'AI 框加入色卡，并支持点击、填写与选择页面控件' },
+      { kind: 'new', text: 'AI 框上下文区域增加独立选框' },
+      { kind: 'fix', text: 'AI 框拖动后点击内部控件不再跳回原位' },
+      { kind: 'fix', text: 'AI 框模型状态与所选模型路由保持一致' },
+      { kind: 'fix', text: '个人中心移除账号与快捷入口卡片，重做资料区' },
+      { kind: 'refactor', text: 'AI 框精简按钮、与聊天入口分离并扩大页面控制能力' },
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-23',
     items: [

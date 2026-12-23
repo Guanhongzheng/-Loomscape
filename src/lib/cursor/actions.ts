@@ -17,6 +17,9 @@ export type CursorAction =
   | { action: 'fillPrompt'; value: string }
   | { action: 'highlight'; target: string }
   | { action: 'scrollTo'; target: string }
+  | { action: 'click'; target: string }
+  | { action: 'fill'; target: string; value: string }
+  | { action: 'select'; target: string; value: string }
   | { action: 'askPage' };
 
 const SAFE_PATH = /^\/(?!\/)[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_=&%.-]*)?$/;
@@ -38,7 +41,18 @@ export function isCursorAction(value: unknown): value is CursorAction {
       return typeof candidate.value === 'string' && candidate.value.trim().length > 0 && candidate.value.length <= 800;
     case 'highlight':
     case 'scrollTo':
+    case 'click':
       return typeof candidate.target === 'string' && candidate.target.trim().length > 0 && candidate.target.length <= 100;
+    case 'fill':
+    case 'select':
+      return (
+        typeof candidate.target === 'string' &&
+        candidate.target.trim().length > 0 &&
+        candidate.target.length <= 100 &&
+        typeof candidate.value === 'string' &&
+        candidate.value.trim().length > 0 &&
+        candidate.value.length <= 800
+      );
     default:
       return false;
   }
@@ -80,6 +94,12 @@ export function describeCursorPlan(steps: CursorAction[]): string {
         return `高亮「${step.target.slice(0, 28)}」`;
       case 'scrollTo':
         return `滚动到「${step.target.slice(0, 28)}」`;
+      case 'click':
+        return `点击「${step.target.slice(0, 28)}」`;
+      case 'fill':
+        return `在「${step.target.slice(0, 28)}」填入「${step.value.slice(0, 28)}」`;
+      case 'select':
+        return `在「${step.target.slice(0, 28)}」选择「${step.value.slice(0, 28)}」`;
       case 'askPage':
         return '读一遍当前页';
       default:

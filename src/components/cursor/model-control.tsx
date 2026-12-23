@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Cloud, Cpu, Loader2 } from 'lucide-react';
 import {
   LOCAL_TEXT,
@@ -11,6 +11,7 @@ import {
   type LocalModel,
 } from '@/lib/engines';
 import { loadTextModelForCursor } from '@/lib/cursor/model-loader';
+import { scanModelCache } from '@/lib/local-runtime';
 import { cursorModelSummary } from '@/lib/cursor/model-summary';
 import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { cn } from '@/lib/cn';
@@ -57,8 +58,32 @@ export function CursorModelControl({
   const residents = useModelRuntime((state) => state.residents);
   const [expanded, setExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [cachedIds, setCachedIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const busyRef = useRef(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    let cancelled = false;
+    void scanModelCache(CURSOR_TEXT_MODELS)
+      .then((rows) => {
+        if (cancelled) return;
+        setCachedIds(
+          Object.fromEntries(
+            Object.entries(rows).map(([id, stats]) => [
+              id,
+              stats.q8 || stats.fp16 || stats.q4f16,
+            ]),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setCachedIds({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded]);
 
   const resident = residents.find((row) => row.task === 'text');
   const localModel = resident ? findModel(resident.modelId) : undefined;
@@ -167,6 +192,7 @@ export function CursorModelControl({
               const meta = modelMeta(model);
               const state = models[model.id];
               const loaded = residents.some((row) => row.modelId === model.id);
+              const cached = Boolean(cachedIds[model.id]);
               const active = loaded && prefs.textMode === 'local';
               const loading = state?.state === 'downloading' || busyId === model.id;
               const failed = state?.state === 'error';
@@ -206,6 +232,8 @@ export function CursorModelControl({
                       active ? '当前模型' : '已加载 · 点击切换'
                     ) : failed ? (
                       '加载失败 · 重试'
+                    ) : cached ? (
+                      '已下载 · 点击加载'
                     ) : (
                       '下载并加载'
                     )}

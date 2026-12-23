@@ -106,9 +106,10 @@ describe('context action availability', () => {
       hasTable: false,
       multiple: false,
     });
-    expect(image).toEqual(expect.arrayContaining(['image-explain', 'extract', 'archive']));
+    expect(image).toEqual(expect.arrayContaining(['archive']));
     expect(image).not.toContain('summarize');
-    expect(image).toContain('archive');
+    expect(image).not.toContain('image-explain');
+    expect(image).not.toContain('extract');
   });
 
   it('replaces single archive with batch archive for multiple objects', () => {
@@ -120,7 +121,7 @@ describe('context action availability', () => {
       multiple: true,
     });
     expect(multi).toContain('batch-rewrite');
-    expect(multi).toContain('compare');
+    expect(multi).not.toContain('compare');
     expect(multi).toContain('batch-archive');
     expect(multi).not.toContain('archive');
   });

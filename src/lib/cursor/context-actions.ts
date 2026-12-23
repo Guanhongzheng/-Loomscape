@@ -82,11 +82,8 @@ export function contextActionIds(caps: CursorContextCapabilities): CursorContext
     ids.push('summarize', 'translate', 'rewrite', 'explain', 'format');
   }
   if (caps.hasTable) ids.push('chart');
-  if (caps.imageCount > 0) ids.push('image-explain', 'extract');
   if (caps.multiple && caps.hasText) ids.push('batch-rewrite');
-  if (caps.multiple && (caps.hasText || caps.imageCount > 1)) ids.push('compare');
   if (caps.hasText) ids.push('storyboard', 'image');
-  ids.push('chat');
   if (caps.multiple) ids.push('batch-archive');
   else ids.push('archive');
   return ids;

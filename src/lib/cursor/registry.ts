@@ -8,6 +8,9 @@ export type CursorExecutionContext = {
   fillPrompt: (value: string) => Promise<boolean>;
   highlight: (target: string) => boolean;
   scrollTo: (target: string) => boolean;
+  click: (target: string) => boolean;
+  fill: (target: string, value: string) => Promise<boolean> | boolean;
+  select: (target: string, value: string) => Promise<boolean> | boolean;
   askPage: () => void;
 };
 
@@ -60,6 +63,21 @@ export async function runCursorActions(
         case 'scrollTo':
           if (!context.scrollTo(action.target)) {
             return { ok: false, completed, error: `没有找到「${action.target}」` };
+          }
+          break;
+        case 'click':
+          if (!context.click(action.target)) {
+            return { ok: false, completed, error: `没有找到可点击的「${action.target}」` };
+          }
+          break;
+        case 'fill':
+          if (!(await context.fill(action.target, action.value))) {
+            return { ok: false, completed, error: `没有找到可填写的「${action.target}」` };
+          }
+          break;
+        case 'select':
+          if (!(await context.select(action.target, action.value))) {
+            return { ok: false, completed, error: `没有找到可选择的「${action.target}」` };
           }
           break;
         case 'askPage':

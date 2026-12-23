@@ -34,6 +34,16 @@ describe('local cursor understanding', () => {
     ]);
   });
 
+  it('understands direct page-control instructions', () => {
+    expect(localPlanFor('点击设置')).toEqual([{ action: 'click', target: '设置' }]);
+    expect(localPlanFor('把昵称填成夜班')).toEqual([
+      { action: 'fill', target: '昵称', value: '夜班' },
+    ]);
+    expect(localPlanFor('把语气选择为克制')).toEqual([
+      { action: 'select', target: '语气', value: '克制' },
+    ]);
+  });
+
   it('does not invent a prompt from a bare navigation command', () => {
     expect(localPlanFor('打开文本创作')).toEqual([{ action: 'openTool', tool: 'text' }]);
     expect(localPlanFor('今天天气怎么样')).toEqual([]);

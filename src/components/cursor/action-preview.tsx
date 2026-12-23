@@ -30,9 +30,7 @@ type Props = {
   onSave: () => void;
   onApply: () => void;
   onUndo: () => void;
-  onSendText: () => void;
   onConfirmHandoff: () => void;
-  onSettings: () => void;
 };
 
 function destinationLabel(destination: NonNullable<CursorPreview['destination']>): string {
@@ -65,9 +63,7 @@ export function CursorActionPreview({
   onSave,
   onApply,
   onUndo,
-  onSendText,
   onConfirmHandoff,
-  onSettings,
 }: Props) {
   const action = CURSOR_CONTEXT_ACTIONS[preview.action];
   const hasResult =
@@ -115,9 +111,6 @@ export function CursorActionPreview({
         <div className="cursor-mode-preview__error" role="alert">
           <p>{preview.error || '处理失败'}</p>
           <div className="cursor-mode-preview__bar">
-            <button type="button" onClick={onSettings}>
-              高级设置
-            </button>
             <button type="button" onClick={onClose}>
               返回
             </button>
@@ -208,11 +201,6 @@ export function CursorActionPreview({
           {preview.text || preview.panels?.length || isChart ? (
             <button type="button" onClick={onSave}>
               存素材
-            </button>
-          ) : null}
-          {!isHandoff && preview.text && !isStory ? (
-            <button type="button" onClick={onSendText}>
-              去文本创作
             </button>
           ) : null}
           <button type="button" className="cursor-mode-preview__quiet" onClick={onClose}>

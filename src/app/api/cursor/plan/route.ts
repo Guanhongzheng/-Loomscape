@@ -34,7 +34,7 @@ function controlList(value: unknown) {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .slice(0, 30)
+    .slice(0, 80)
     .map((item) => ({
       id: typeof item.id === 'string' ? item.id.slice(0, 80) : '',
       label: typeof item.label === 'string' ? item.label.slice(0, 80) : '',
@@ -95,6 +95,9 @@ export async function POST(request: NextRequest) {
     '“打开社交” → {"steps":[{"action":"navigate","path":"/studio/social"}]}',
     '“打开时间线” → {"steps":[{"action":"navigate","path":"/studio/timeline"}]}',
     '“打开好友 ABCD1234” → {"steps":[{"action":"navigate","path":"/studio/social/friend/ABCD1234"}]}',
+    '“点击设置” → {"steps":[{"action":"click","target":"设置"}]}',
+    '“把昵称填成夜班” → {"steps":[{"action":"fill","target":"昵称","value":"夜班"}]}',
+    '“把语气选择为克制” → {"steps":[{"action":"select","target":"语气","value":"克制"}]}',
     '允许的动作：',
     '- {"action":"openTool","tool":"text|image|video|voice|story"}',
     '- {"action":"switchTab","tool":"text|image|video|voice|story"}',
@@ -104,6 +107,9 @@ export async function POST(request: NextRequest) {
     '- {"action":"fillPrompt","value":"要填入创作提示词的文本"}',
     '- {"action":"highlight","target":"页面上真实存在的文字"}',
     '- {"action":"scrollTo","target":"页面上真实存在的文字"}',
+    '- {"action":"click","target":"controls 中真实存在的按钮或控件文字"}',
+    '- {"action":"fill","target":"controls 中真实存在的输入框名称","value":"要填入的内容"}',
+    '- {"action":"select","target":"controls 中真实存在的下拉框名称","value":"选项文字"}',
     '- {"action":"askPage"}',
     '规则：',
     '1. 最多 5 步；能一步完成不要拆成多步。',
@@ -112,7 +118,8 @@ export async function POST(request: NextRequest) {
     '4. 记忆是最近完成的任务，只用于保持上下文连续，不要照抄；当前任务优先。',
     '5. 不输出坐标、选择器、脚本、密码、图片 URL 或外部 URL。',
     '6. 填提示词时只输出 fillPrompt，不要编造生成或提交动作。',
-    '7. 不确定目标时用 askPage，不要猜测。',
+    '7. 页面控件来自 page.controls，只使用其中真实存在的名称；不确定时用 askPage，不要猜测。',
+    '8. 不要操作密码框、文件选择器或 AI 光标自己的控件。',
   ].join('\n');
 
   const prompt = JSON.stringify({ task, memory, page });

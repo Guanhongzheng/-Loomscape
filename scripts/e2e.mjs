@@ -1083,7 +1083,9 @@ async function run() {
   );
   await cursorPage.screenshot({ path: path.join(shots, '07-cursor-menu.png') });
 
-  await cursorPage.getByRole('button', { name: '高亮标题' }).click();
+  const highlightComposer = cursorPage.locator('.cursor-mode-menu__composer input');
+  await highlightComposer.fill('高亮标题');
+  await highlightComposer.press('Enter');
   await cursorPage.waitForTimeout(800);
   const highlightState = await cursorPage.evaluate(() => ({
     highlight: document.querySelector('.cursor-mode-highlight')?.classList.contains('is-visible'),
