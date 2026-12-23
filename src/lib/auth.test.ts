@@ -7,7 +7,7 @@ vi.mock('@/lib/supabase', () => ({
   getSupabase: () => null,
 }));
 
-import { profileDisplayName, useAuth } from '@/lib/auth';
+import { passwordProblem, profileDisplayName, useAuth } from '@/lib/auth';
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -37,6 +37,19 @@ beforeEach(async () => {
   (globalThis as { localStorage?: Storage }).localStorage = memoryStorage();
   await dropDatabase();
   useAuth.setState({ user: null, ready: false, busy: false });
+});
+
+describe('password policy', () => {
+  it('accepts letters and digits of at least eight characters', () => {
+    expect(passwordProblem('NightShift2026')).toBeNull();
+    expect(passwordProblem('OnlyDigits123')).toBeNull();
+    expect(passwordProblem('short1')).toBe('密码至少需要 8 位字符');
+  });
+
+  it('rejects Chinese characters and symbols', () => {
+    expect(passwordProblem('夜里的灯光123')).toBe('密码只能包含数字和字母');
+    expect(passwordProblem('Night-Shift-2026')).toBe('密码只能包含数字和字母');
+  });
 });
 
 describe('profile display name', () => {
@@ -110,7 +123,7 @@ describe('guest identity', () => {
       useAuth.getState().login('editor@loom.test', 'loomscape-2026'),
     ).rejects.toThrow(/云端账号未配置/);
     await expect(
-      useAuth.getState().register('editor@loom.test', 'loomscape-2026', '编辑'),
+      useAuth.getState().register('editor@loom.test', 'loomscape2026', '编辑'),
     ).rejects.toThrow(/云端账号未配置/);
     expect(useAuth.getState().user).toBeNull();
   });

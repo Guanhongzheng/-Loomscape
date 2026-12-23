@@ -305,20 +305,7 @@ export function SharedSpace() {
       </ul>
     );
 
-  const header = (
-    <WorkbenchHeader
-      index="06"
-      title="共享空间"
-      actions={
-        cloudUser ? (
-          <Button variant="soft" size="sm" onClick={() => void refresh()} disabled={loading}>
-            <RefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
-            刷新
-          </Button>
-        ) : null
-      }
-    />
-  );
+  const header = <WorkbenchHeader index="06" title="共享空间" />;
 
   if (!prefsReady || !ready) {
     return (
@@ -420,6 +407,16 @@ export function SharedSpace() {
                 size={13}
                 className={cn('transition-transform duration-300', myWorksOpen && 'rotate-180')}
               />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto"
+              onClick={() => void refresh()}
+              disabled={loading}
+            >
+              <RefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+              刷新
             </Button>
           </div>
 

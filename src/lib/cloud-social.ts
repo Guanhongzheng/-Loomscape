@@ -47,6 +47,8 @@ type CloudMessageRow = {
   text: string;
   created_at: string;
   recalled_at?: string | null;
+  attachment_kind?: string | null;
+  attachment?: unknown;
 };
 
 type CloudFriendRequestRow = {
@@ -90,6 +92,7 @@ export function mapCloudSocialError(error: CloudErrorLike): Error {
   if (/uid_not_found/i.test(message)) return new Error('找不到这个 UID');
   if (/cannot_message_self/i.test(message)) return new Error('不能和自己建立会话');
   if (/cannot_add_self/i.test(message)) return new Error('不能添加自己为好友');
+  if (/cannot_remove_self/i.test(message)) return new Error('不能删除自己');
   if (/already_friends/i.test(message)) return new Error('你们已经是好友了');
   if (/incoming_request_pending/i.test(message)) {
     return new Error('对方已经向你发送了好友申请，请在申请列表处理');
@@ -99,6 +102,12 @@ export function mapCloudSocialError(error: CloudErrorLike): Error {
   if (/message_not_found/i.test(message)) return new Error('消息不存在或已被删除');
   if (/not_message_author/i.test(message)) return new Error('只能撤回自己发送的消息');
   if (/message_already_recalled/i.test(message)) return new Error('这条消息已经撤回');
+  if (/invalid_attachment_kind/i.test(message)) return new Error('不支持的分享内容类型');
+  if (/invalid_attachment_title/i.test(message)) return new Error('分享标题需要 1 到 120 个字符');
+  if (/invalid_attachment_summary/i.test(message)) return new Error('分享摘要不能超过 500 个字符');
+  if (/invalid_attachment/i.test(message)) return new Error('分享内容无效');
+  if (/attachment_too_large/i.test(message)) return new Error('分享内容超过 1.5 MB，请缩小后重试');
+  if (/profile_not_found/i.test(message)) return new Error('找不到当前账号资料');
   if (/group_not_found/i.test(message)) return new Error('群号不存在或已失效');
   if (/not_allowed/i.test(message)) return new Error('没有权限执行这个操作');
   if (/not_a_member/i.test(message)) return new Error('你已经不在这个会话里');
@@ -171,6 +180,24 @@ export function mapCloudMessage(row: CloudMessageRow): Message {
     createdAt: toMs(row.created_at),
   };
   if (row.recalled_at) message.recalledAt = toMs(row.recalled_at);
+  if (
+    !row.recalled_at &&
+    (row.attachment_kind === 'project' || row.attachment_kind === 'chat') &&
+    row.attachment &&
+    typeof row.attachment === 'object' &&
+    !Array.isArray(row.attachment)
+  ) {
+    const attachment = row.attachment as Record<string, unknown>;
+    const data = attachment.data;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      message.attachment = {
+        kind: row.attachment_kind,
+        title: typeof attachment.title === 'string' ? attachment.title : '',
+        summary: typeof attachment.summary === 'string' ? attachment.summary : '',
+        data: data as Record<string, unknown>,
+      };
+    }
+  }
   return message;
 }
 
@@ -285,6 +312,16 @@ export async function respondCloudFriendRequest(
   return typeof data === 'string' ? data : null;
 }
 
+export async function removeCloudFriend(
+  supabase: SupabaseClient,
+  targetUid: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('remove_friend', {
+    p_uid: targetUid.trim().toUpperCase(),
+  });
+  if (error) throw mapCloudSocialError(error);
+}
+
 export async function listCloudConversations(
   supabase: SupabaseClient,
   viewerId: string,
@@ -373,17 +410,18 @@ export async function listCloudMessages(
     'id, conversation_id, author_id, author_uid, author_handle, text, created_at';
   const primary = await supabase
     .from('messages')
-    .select(`${baseSelect}, recalled_at`)
+    .select(`${baseSelect}, recalled_at, attachment_kind, attachment`)
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
 
   let rows: CloudMessageRow[] = [];
   if (primary.error) {
-    // A deployment that predates the recall migration should still render the
-    // existing timeline; the new actions simply remain unavailable.
-    const missingRecall =
-      /recalled_at/i.test(primary.error.message) || primary.error.code === '42703';
-    if (!missingRecall) throw mapCloudSocialError(primary.error);
+    // A deployment that predates the recall/share migrations should still
+    // render the existing timeline; the newer actions remain unavailable.
+    const missingNewColumns =
+      /recalled_at|attachment_kind|attachment/i.test(primary.error.message) ||
+      primary.error.code === '42703';
+    if (!missingNewColumns) throw mapCloudSocialError(primary.error);
     const fallback = await supabase
       .from('messages')
       .select(baseSelect)
@@ -444,6 +482,29 @@ export async function sendCloudMessage(
   if (error) throw mapCloudSocialError(error);
   const row = firstRow<CloudMessageRow>(data);
   if (!row) throw new Error('云端没有返回消息');
+  return mapCloudMessage(row);
+}
+
+export async function sendCloudSharedContent(
+  supabase: SupabaseClient,
+  conversationId: string,
+  input: {
+    kind: 'project' | 'chat';
+    title: string;
+    summary?: string;
+    data: Record<string, unknown>;
+  },
+): Promise<Message> {
+  const { data, error } = await supabase.rpc('send_shared_content', {
+    p_conversation_id: conversationId,
+    p_kind: input.kind,
+    p_title: input.title,
+    p_summary: input.summary ?? '',
+    p_data: input.data,
+  });
+  if (error) throw mapCloudSocialError(error);
+  const row = firstRow<CloudMessageRow>(data);
+  if (!row) throw new Error('云端没有返回分享消息');
   return mapCloudMessage(row);
 }
 

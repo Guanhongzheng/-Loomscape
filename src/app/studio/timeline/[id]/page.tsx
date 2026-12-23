@@ -11,12 +11,14 @@ import {
   FileText,
   Image as ImageIcon,
   RotateCcw,
+  Share2,
 } from 'lucide-react';
 import { AssetImage } from '@/components/asset-image';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState, Panel, WorkbenchHeader } from '@/components/studio/workbench';
+import { ShareToFriendDialog } from '@/components/studio/share-to-friend';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { listAssetsForProject, type Asset, type AssetKind } from '@/lib/assets';
@@ -62,6 +64,7 @@ export default function ProjectTimelinePage() {
   const [missing, setMissing] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!user || !id) return;
@@ -171,10 +174,16 @@ export default function ProjectTimelinePage() {
         title={project.title}
         description={project.summary || '本机作品的版本与素材时间线。'}
         actions={
-          <ButtonLink href="/studio/timeline" variant="outline" size="sm">
-            <ArrowLeft size={13} />
-            返回时间线
-          </ButtonLink>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="soft" size="sm" onClick={() => setShareOpen(true)}>
+              <Share2 size={13} />
+              分享给好友
+            </Button>
+            <ButtonLink href="/studio/timeline" variant="outline" size="sm">
+              <ArrowLeft size={13} />
+              返回时间线
+            </ButtonLink>
+          </div>
         }
       />
 
@@ -306,6 +315,17 @@ export default function ProjectTimelinePage() {
           </Panel>
         </aside>
       </div>
+
+      <ShareToFriendDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        payload={{
+          kind: 'project',
+          title: project.title,
+          summary: project.summary,
+          data: { projectKind: project.kind, payload: project.payload },
+        }}
+      />
     </div>
   );
 }

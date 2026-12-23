@@ -68,8 +68,16 @@ export function SharedWorkCard({
             {KIND_LABEL[work.kind] ?? work.kind} · 共享于 {relativeTime(work.updatedAt)}
           </span>
         </span>
-        <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-2 py-0.5 text-micro text-[rgb(var(--accent))]">
-          共享
+        <span className="flex shrink-0 items-center gap-1">
+          <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/10 px-2 py-0.5 text-micro text-[rgb(var(--accent))]">
+            共享
+          </span>
+          {onRemove ? (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={onRemove}>
+              <Trash2 size={12} />
+              取消分享
+            </Button>
+          ) : null}
         </span>
       </div>
 
@@ -100,12 +108,6 @@ export function SharedWorkCard({
           >
             {imported ? <Check size={12} /> : <Plus size={12} />}
             {imported ? '已在作品库' : '添加到作品库'}
-          </Button>
-        ) : null}
-        {onRemove ? (
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onRemove}>
-            <Trash2 size={12} />
-            取消分享
           </Button>
         ) : null}
         {ownerLink ? (

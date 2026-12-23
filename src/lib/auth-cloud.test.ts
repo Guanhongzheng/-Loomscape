@@ -190,7 +190,7 @@ describe('cloud accounts', () => {
 
   it('reports a registration that is waiting for email confirmation', async () => {
     await expect(
-      useAuth.getState().register(cloud.email, 'password-123', '新昵称'),
+      useAuth.getState().register(cloud.email, 'password123', '新昵称'),
     ).resolves.toEqual({ needsConfirmation: true });
     expect(useAuth.getState().user).toBeNull();
   });
@@ -198,7 +198,7 @@ describe('cloud accounts', () => {
   it('logs in immediately when Supabase returns a session on sign-up', async () => {
     cloud.state.signUpNeedsConfirmation = false;
     await expect(
-      useAuth.getState().register(cloud.email, 'password-123', '新昵称'),
+      useAuth.getState().register(cloud.email, 'password123', '新昵称'),
     ).resolves.toEqual({ needsConfirmation: false });
     expect(useAuth.getState().user?.id).toBe('cloud-user-1');
   });

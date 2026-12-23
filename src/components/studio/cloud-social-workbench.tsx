@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Copy,
   Hash,
   Loader2,
   Megaphone,
@@ -14,11 +12,13 @@ import {
   Send,
   Share2,
   Sparkles,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { Input, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
@@ -44,6 +44,7 @@ import {
 import {
   countCloudUnread,
   createCloudGroup,
+  ensureCloudDirect,
   hideCloudMessage,
   joinCloudGroupByCode,
   listCloudContacts,
@@ -53,19 +54,25 @@ import {
   mapCloudMessage,
   markCloudConversationRead,
   recallCloudMessage,
+  removeCloudFriend,
   respondCloudFriendRequest,
   sendCloudFriendRequest,
   sendCloudMessage,
   setCloudAnnouncement,
   type CloudConversation,
 } from '@/lib/cloud-social';
-import type { Contact, FriendRequest, Message } from '@/lib/social-types';
+import { MessageAttachmentCard } from '@/components/studio/message-attachment-card';
+import { addSharedWorkToLibrary, type SharedWork } from '@/lib/shared-works';
+import type { ProjectKind } from '@/lib/projects';
+import type { Contact, FriendRequest, Message, MessageAttachment } from '@/lib/social-types';
 import {
   enqueueSocialMessage,
   flushSocialOutbox,
   isOfflineError,
   listSocialOutbox,
 } from '@/lib/social-outbox';
+
+const SHARED_PROJECT_KINDS: ProjectKind[] = ['text', 'image', 'video', 'voice', 'story'];
 
 function displayConversationName(
   conversation: CloudConversation,
@@ -89,13 +96,16 @@ export function CloudSocialWorkbench() {
   const [draft, setDraft] = useState('');
   const [uidInput, setUidInput] = useState('');
   const [nameInput, setNameInput] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [friendPanel, setFriendPanel] = useState<'add' | 'requests' | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [requestBusy, setRequestBusy] = useState('');
   const [messageBusy, setMessageBusy] = useState('');
+  const [attachmentBusy, setAttachmentBusy] = useState('');
+  const [viewingChatAttachment, setViewingChatAttachment] = useState<MessageAttachment | null>(null);
+  const [openingFriend, setOpeningFriend] = useState('');
   const [sending, setSending] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -125,9 +135,30 @@ export function CloudSocialWorkbench() {
   const active = conversations.find((row) => row.id === activeId) ?? null;
   const activeName = active
     ? displayConversationName(active, contacts, profileUid)
-    : '会话';
+    : '对话';
   const canAnnounce =
     active?.kind === 'group' && (active.selfRole === 'owner' || active.selfRole === 'admin');
+  const groupConversations = useMemo(
+    () => conversations.filter((conversation) => conversation.kind === 'group'),
+    [conversations],
+  );
+  const activeOtherUid =
+    active?.kind === 'direct'
+      ? (active.members.find((uid) => uid !== profileUid) ?? '')
+      : '';
+  const sharedChatTurns = (() => {
+    const raw = viewingChatAttachment?.data.turns;
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap((turn) => {
+      if (!turn || typeof turn !== 'object') return [];
+      const role = (turn as { role?: unknown }).role;
+      const text = (turn as { text?: unknown }).text;
+      if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string' || !text.trim()) {
+        return [];
+      }
+      return [{ role, text }];
+    });
+  })();
 
   useEffect(() => {
     void hydrate();
@@ -153,6 +184,10 @@ export function CloudSocialWorkbench() {
     setActionBusy(false);
     setRequestBusy('');
     setMessageBusy('');
+    setAttachmentBusy('');
+    setViewingChatAttachment(null);
+    setOpeningFriend('');
+    setFriendPanel(null);
     setSending(false);
     setAiBusy(false);
     setGroupOpen(false);
@@ -329,6 +364,13 @@ export function CloudSocialWorkbench() {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'contacts' },
+        () => {
+          void refresh();
+        },
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'conversations' },
         () => {
           void refresh();
@@ -355,17 +397,6 @@ export function CloudSocialWorkbench() {
     useUnread.getState().markAnnouncementSeen(active.id, at);
   }, [active, announcementSeen]);
 
-  const copyUid = async () => {
-    if (!cloudUser) return;
-    try {
-      await navigator.clipboard.writeText(cloudUser.uid);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast('复制失败，请手动选择 UID', 'error');
-    }
-  };
-
   const addFriend = async () => {
     if (!cloudUser || !profileId) return;
     const client = getSupabase();
@@ -385,12 +416,54 @@ export function CloudSocialWorkbench() {
       await sendCloudFriendRequest(client, uid, nameInput);
       setUidInput('');
       setNameInput('');
+      setFriendPanel(null);
       await refresh();
       toast('好友申请已发送，等待对方同意', 'success');
     } catch (error) {
       toast(describeError(error), 'error');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const openFriend = async (contact: Contact) => {
+    if (!profileId) return;
+    const client = getSupabase();
+    if (!client) return;
+    setOpeningFriend(contact.uid);
+    try {
+      const conversationId = await ensureCloudDirect(client, contact.uid);
+      await refresh();
+      setActiveId(conversationId);
+      setFriendPanel(null);
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setOpeningFriend('');
+    }
+  };
+
+  const removeFriend = async (uid: string) => {
+    if (!profileId) return;
+    const client = getSupabase();
+    if (!client) return;
+    const ok = await confirmDialog({
+      title: '删除好友',
+      description: '删除后对方也会失去这段好友关系；聊天记录会保留。',
+      confirmLabel: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    setOpeningFriend(uid);
+    try {
+      await removeCloudFriend(client, uid);
+      await refresh();
+      if (activeOtherUid === uid) setActiveId(null);
+      toast('已删除好友，对方也会同步', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setOpeningFriend('');
     }
   };
 
@@ -403,6 +476,7 @@ export function CloudSocialWorkbench() {
       await refresh();
       if (accept) {
         if (conversationId) setActiveId(conversationId);
+        setFriendPanel(null);
         toast('已同意好友申请', 'success');
       } else {
         toast('已拒绝好友申请', 'success');
@@ -611,6 +685,43 @@ export function CloudSocialWorkbench() {
     }
   };
 
+  const importAttachment = async (message: Message) => {
+    if (!cloudUser || !message.attachment || message.attachment.kind !== 'project') return;
+    const data = message.attachment.data;
+    if (
+      typeof data.projectKind !== 'string' ||
+      !SHARED_PROJECT_KINDS.includes(data.projectKind as ProjectKind) ||
+      !data.payload ||
+      typeof data.payload !== 'object' ||
+      Array.isArray(data.payload)
+    ) {
+      toast('这条分享无法添加到作品库', 'error');
+      return;
+    }
+    setAttachmentBusy(message.id);
+    try {
+      const work: SharedWork = {
+        id: message.id,
+        ownerId: '',
+        ownerUid: message.authorUid,
+        ownerHandle: message.authorHandle,
+        sourceProjectId: message.id,
+        kind: data.projectKind as ProjectKind,
+        title: message.attachment.title || '分享的作品',
+        summary: message.attachment.summary,
+        payload: data.payload as Record<string, unknown>,
+        createdAt: message.createdAt,
+        updatedAt: message.createdAt,
+      };
+      await addSharedWorkToLibrary(cloudUser.id, work);
+      toast('已添加到作品库', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setAttachmentBusy('');
+    }
+  };
+
   const recallMessage = async (message: Message) => {
     if (!profileId || message.id.startsWith('pending:') || message.recalledAt) return;
     const client = getSupabase();
@@ -627,7 +738,9 @@ export function CloudSocialWorkbench() {
       await recallCloudMessage(client, message.id);
       setMessages((rows) =>
         rows.map((row) =>
-          row.id === message.id ? { ...row, text: '', recalledAt: Date.now() } : row,
+          row.id === message.id
+            ? { ...row, text: '', recalledAt: Date.now(), attachment: undefined }
+            : row,
         ),
       );
       toast('消息已撤回', 'success');
@@ -661,18 +774,7 @@ export function CloudSocialWorkbench() {
     }
   };
 
-  const header = (
-    <WorkbenchHeader
-      index="07"
-      title="协作与社交"
-      actions={
-        <ButtonLink href="/studio/shared" variant="soft" size="sm">
-          <Share2 size={12} />
-          共享空间
-        </ButtonLink>
-      }
-    />
-  );
+  const header = <WorkbenchHeader index="07" title="协作与社交" />;
 
   const authDialog = (
     <AuthDialog
@@ -743,252 +845,296 @@ export function CloudSocialWorkbench() {
       ) : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden">
-        <div className="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1">
-          <Panel title="我的 UID" hint="把这一串给对方，即可申请加好友">
-            <div className="flex items-center gap-2">
-              <code
-                data-cloud-uid={cloudUser.uid}
-                className="flex-1 rounded-lg px-3 py-2.5 font-mono text-body tracking-[0.18em] text-ink/85 shadow-[var(--shadow-inset-sm)]"
+        <div className="min-h-0 lg:h-full lg:overflow-y-auto lg:pr-1">
+          <Panel
+            title="好友与群聊"
+            hint={contacts.length + ' 位好友 · ' + groupConversations.length + ' 个群聊'}
+            bodyClassName="p-2.5"
+          >
+            <div className="flex flex-wrap gap-1.5 px-1">
+              <Button
+                variant="soft"
+                size="sm"
+                aria-expanded={friendPanel === 'add'}
+                aria-controls="social-add-friend"
+                onClick={() =>
+                  setFriendPanel((open) => (open === 'add' ? null : 'add'))
+                }
               >
-                {cloudUser.uid}
-              </code>
-              <button
-                type="button"
-                onClick={() => void copyUid()}
-                aria-label="复制云端 UID"
-                className="grid h-10 w-10 place-items-center rounded-lg text-muted shadow-[var(--shadow-neu-sm)] transition-colors hover:text-ink"
+                <UserPlus size={12} />
+                添加好友
+              </Button>
+              <Button
+                variant="soft"
+                size="sm"
+                aria-expanded={friendPanel === 'requests'}
+                aria-controls="social-friend-requests"
+                onClick={() =>
+                  setFriendPanel((open) => (open === 'requests' ? null : 'requests'))
+                }
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-              </button>
+                <Users size={12} />
+                好友申请
+                {requests.length > 0 ? (
+                  <span className="rounded-full border border-white/55 bg-white/30 px-1.5 py-0.5 text-micro text-muted/80">
+                    {requests.length}
+                  </span>
+                ) : null}
+              </Button>
             </div>
 
-            <p className="mt-2 truncate font-mono text-micro text-muted/55">
-              {cloudUser.email}
-            </p>
-
-            <div className="mt-4 space-y-2">
-              <Input
-                value={uidInput}
-                onChange={(event) => setUidInput(event.target.value.toUpperCase())}
-                placeholder="对方的云端 UID"
-                className="h-10 font-mono text-body tracking-[0.12em]"
-                maxLength={12}
-              />
-              <div className="flex gap-2">
+            <InPlaceExpand
+              open={friendPanel === 'add'}
+              id="social-add-friend"
+              className="mt-2"
+            >
+              <div className="space-y-2 rounded-lg border border-white/55 bg-white/30 p-2.5">
                 <Input
-                  value={nameInput}
-                  onChange={(event) => setNameInput(event.target.value)}
-                  placeholder="备注名（可选）"
-                  className="h-10 text-body"
+                  value={uidInput}
+                  onChange={(event) => setUidInput(event.target.value.toUpperCase())}
+                  placeholder="对方的云端 UID"
+                  className="h-10 font-mono text-body tracking-[0.12em]"
+                  maxLength={12}
                 />
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => void addFriend()}
-                  className="shrink-0"
-                  disabled={actionBusy}
-                >
-                  发送申请
-                </Button>
+                <div className="flex gap-2">
+                  <Input
+                    value={nameInput}
+                    onChange={(event) => setNameInput(event.target.value)}
+                    placeholder="备注名（可选）"
+                    className="h-10 text-body"
+                  />
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    onClick={() => void addFriend()}
+                    className="shrink-0"
+                    disabled={actionBusy}
+                  >
+                    发送申请
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Panel>
+            </InPlaceExpand>
 
-          <Panel
-            title="好友申请"
-            hint={requests.length > 0 ? `${requests.length} 条` : undefined}
-            bodyClassName="p-2.5"
-          >
-            {requests.length === 0 ? (
-              <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
-                暂无好友申请。发送申请后，对方同意才会成为好友。
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {requests.map((request) => (
-                  <li key={request.id} className="rounded-lg px-2 py-2">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
-                        {request.handle.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-small text-ink/90">
-                          {request.handle}
-                        </span>
-                        <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
-                          @{request.uid} ·{' '}
-                          {request.direction === 'incoming' ? '想加你为好友' : '等待对方同意'}
-                        </span>
-                      </span>
-                    </div>
-                    {request.direction === 'incoming' ? (
-                      <div className="mt-2 flex justify-end gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={requestBusy === request.id}
-                          onClick={() => void respondRequest(request, false)}
-                        >
-                          拒绝
-                        </Button>
-                        <Button
-                          variant="soft"
-                          size="sm"
-                          disabled={requestBusy === request.id}
-                          onClick={() => void respondRequest(request, true)}
-                        >
-                          同意
-                        </Button>
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel
-            title="好友"
-            hint={contacts.length > 0 ? `${contacts.length} 位` : undefined}
-            bodyClassName="p-2.5"
-          >
-            {contacts.length === 0 ? (
-              <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
-                对方同意好友申请后，这里会出现好友和他们的空间入口。
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {contacts.map((contact) => (
-                  <li key={contact.uid}>
-                    <Link
-                      href={`/studio/social/friend/${contact.uid}`}
-                      className="flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-[rgb(var(--surface))]/60"
-                    >
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
-                        {contact.handle.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-body text-ink/90">{contact.handle}</span>
-                        <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
-                          @{contact.uid}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-meta text-muted/50">空间 →</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel
-            title="会话"
-            hint={`${conversations.length} 个`}
-            bodyClassName="p-2.5"
-            action={
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setJoinOpen(true)}>
-                  <UserPlus size={12} />
-                  加入
-                </Button>
-                <Button variant="soft" size="sm" onClick={() => setGroupOpen(true)}>
-                  <Plus size={12} />
-                  新建
-                </Button>
+            <InPlaceExpand
+              open={friendPanel === 'requests'}
+              id="social-friend-requests"
+              className="mt-2"
+            >
+              <div className="rounded-lg border border-white/55 bg-white/30 p-2.5">
+                {requests.length === 0 ? (
+                  <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
+                    暂无好友申请。发送申请后，对方同意才会成为好友。
+                  </p>
+                ) : (
+                  <ul className="space-y-1">
+                    {requests.map((request) => (
+                      <li key={request.id} className="rounded-lg px-2 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
+                            {request.handle.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-small text-ink/90">
+                              {request.handle}
+                            </span>
+                            <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
+                              @{request.uid} ·{' '}
+                              {request.direction === 'incoming' ? '想加你为好友' : '等待对方同意'}
+                            </span>
+                          </span>
+                        </div>
+                        {request.direction === 'incoming' ? (
+                          <div className="mt-2 flex justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={requestBusy === request.id}
+                              onClick={() => void respondRequest(request, false)}
+                            >
+                              拒绝
+                            </Button>
+                            <Button
+                              variant="soft"
+                              size="sm"
+                              disabled={requestBusy === request.id}
+                              onClick={() => void respondRequest(request, true)}
+                            >
+                              同意
+                            </Button>
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            }
-          >
-            {conversations.length === 0 ? (
-              <p className="px-2 py-3 text-meta leading-relaxed text-muted/75">
-                {loading
-                  ? '正在加载云端会话…'
-                  : '还没有会话。同意好友申请后可直接开始直聊，或加入一个群组。'}
-              </p>
-            ) : (
-              <ul className="space-y-1">
-                {conversations.map((conversation) => {
-                  const name = displayConversationName(conversation, contacts, profileUid);
-                  return (
-                    <li key={conversation.id}>
+            </InPlaceExpand>
+
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between px-2">
+                <h3 className="text-meta font-medium tracking-wide text-muted/70">好友</h3>
+                <span className="text-meta text-muted/55">{contacts.length} 位</span>
+              </div>
+              {contacts.length === 0 ? (
+                <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
+                  对方同意好友申请后，这里会出现好友。
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {contacts.map((contact) => (
+                    <li key={contact.uid}>
                       <button
                         type="button"
-                        data-cloud-conversation={conversation.id}
-                        onClick={() => setActiveId(conversation.id)}
-                        className={cn(
-                          'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors',
-                          conversation.id === activeId
-                            ? 'bg-[rgb(var(--surface))] shadow-[var(--shadow-neu-sm)]'
-                            : 'hover:bg-[rgb(var(--surface))]/60',
-                        )}
+                        data-cloud-friend={contact.uid}
+                        disabled={openingFriend === contact.uid}
+                        onClick={() => void openFriend(contact)}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-[rgb(var(--surface))]/60 disabled:opacity-60"
                       >
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-muted shadow-[var(--shadow-inset-sm)]">
-                          {conversation.kind === 'group' ? (
-                            <Users size={13} strokeWidth={1.7} />
-                          ) : (
-                            <span className="font-mono text-micro">{name.slice(0, 1)}</span>
-                          )}
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
+                          {contact.handle.slice(0, 1).toUpperCase()}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-body text-ink/90">{name}</span>
-                          <span className="mt-0.5 flex items-center gap-1.5 font-mono text-micro text-muted/65">
-                            {conversation.kind === 'group'
-                              ? `群号 ${conversation.code ?? '——'} · ${conversation.members.length} 人`
-                              : '云端直聊'}
-                            {conversation.announcement &&
-                            conversation.announcement.updatedAt >
-                              (announcementSeen[conversation.id] ?? 0) ? (
-                              <span className="flex items-center gap-1 text-[#b4453a]">
-                                <Megaphone size={9} strokeWidth={2} />
-                                公告
-                              </span>
-                            ) : null}
+                          <span className="block truncate text-body text-ink/90">{contact.handle}</span>
+                          <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
+                            @{contact.uid}
                           </span>
                         </span>
-                        {(unreadCounts[conversation.id] ?? 0) > 0 ? (
-                          <span
-                            className="ml-1 grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[#b4453a] px-1.5 font-mono text-micro leading-none text-white"
-                            aria-label={`${unreadCounts[conversation.id]} 条未读`}
-                          >
-                            {(unreadCounts[conversation.id] ?? 0) > 99
-                              ? '99+'
-                              : unreadCounts[conversation.id]}
-                          </span>
-                        ) : null}
+                        <span className="shrink-0 text-meta text-muted/50">
+                          {openingFriend === contact.uid ? '打开中…' : '对话'}
+                        </span>
                       </button>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between gap-2 px-2">
+                <h3 className="text-meta font-medium tracking-wide text-muted/70">群聊</h3>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setJoinOpen(true)}>
+                    <UserPlus size={12} />
+                    加入
+                  </Button>
+                  <Button variant="soft" size="sm" onClick={() => setGroupOpen(true)}>
+                    <Plus size={12} />
+                    新建
+                  </Button>
+                </div>
+              </div>
+              {groupConversations.length === 0 ? (
+                <p className="px-2 py-3 text-meta leading-relaxed text-muted/75">
+                  {loading ? '正在加载群聊…' : '还没有群聊。加入或新建一个群组。'}
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {groupConversations.map((conversation) => {
+                    const name = displayConversationName(conversation, contacts, profileUid);
+                    return (
+                      <li key={conversation.id}>
+                        <button
+                          type="button"
+                          data-cloud-conversation={conversation.id}
+                          onClick={() => {
+                            setActiveId(conversation.id);
+                            setFriendPanel(null);
+                          }}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors',
+                            conversation.id === activeId
+                              ? 'bg-[rgb(var(--surface))] shadow-[var(--shadow-neu-sm)]'
+                              : 'hover:bg-[rgb(var(--surface))]/60',
+                          )}
+                        >
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-muted shadow-[var(--shadow-inset-sm)]">
+                            <Users size={13} strokeWidth={1.7} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-body text-ink/90">{name}</span>
+                            <span className="mt-0.5 flex items-center gap-1.5 font-mono text-micro text-muted/65">
+                              {'群号 ' + (conversation.code ?? '——') + ' · ' + conversation.members.length + ' 人'}
+                              {conversation.announcement &&
+                              conversation.announcement.updatedAt >
+                                (announcementSeen[conversation.id] ?? 0) ? (
+                                <span className="flex items-center gap-1 text-[#b4453a]">
+                                  <Megaphone size={9} strokeWidth={2} />
+                                  公告
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                          {(unreadCounts[conversation.id] ?? 0) > 0 ? (
+                            <span
+                              className="ml-1 grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[#b4453a] px-1.5 font-mono text-micro leading-none text-white"
+                              aria-label={unreadCounts[conversation.id] + ' 条未读'}
+                            >
+                              {(unreadCounts[conversation.id] ?? 0) > 99
+                                ? '99+'
+                                : unreadCounts[conversation.id]}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </Panel>
         </div>
 
         <Panel
           className="flex min-h-[560px] flex-col lg:h-full lg:min-h-0"
           bodyClassName="flex min-h-0 flex-1 flex-col p-0"
-          title={active ? activeName : '会话'}
+          title={active ? activeName : '对话'}
           hint={
             active
               ? active.kind === 'group'
                 ? `${active.members.length} 位成员 · 群号 ${active.code ?? '——'}`
-                : '云端实时同步'
-              : '选择左侧会话'
+                : undefined
+              : '选择左侧好友或群聊'
           }
           action={
             active ? (
-              <span className="flex items-center gap-1.5 font-mono text-micro uppercase tracking-[0.18em] text-muted/55">
-                <Hash size={10} />
-                {active.kind}
-              </span>
+              <div className="flex items-center gap-2">
+                {active.kind === 'direct' && activeOtherUid ? (
+                  <>
+                    <ButtonLink
+                      href={`/studio/social/friend/${activeOtherUid}`}
+                      variant="soft"
+                      size="sm"
+                    >
+                      <Share2 size={12} />
+                      空间
+                    </ButtonLink>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={openingFriend === activeOtherUid}
+                      onClick={() => void removeFriend(activeOtherUid)}
+                      aria-label="删除好友"
+                    >
+                      <Trash2 size={12} />
+                      删除好友
+                    </Button>
+                  </>
+                ) : null}
+                <span className="flex items-center gap-1.5 font-mono text-micro uppercase tracking-[0.18em] text-muted/55">
+                  <Hash size={10} />
+                  {active.kind}
+                </span>
+              </div>
             ) : null
           }
         >
           {!active ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
               <Users size={22} strokeWidth={1.4} className="text-muted/40" />
-              <h3 className="mt-4 font-serif text-subtitle text-ink/80">还没有打开的会话</h3>
+              <h3 className="mt-4 font-serif text-subtitle text-ink/80">还没有打开的对话</h3>
               <p className="mt-2 max-w-[40ch] text-meta leading-relaxed text-muted">
-                复制你的云端 UID 发给对方，或新建 / 加入一个群组，就能开始跨设备对话。
+                点击左侧好友开始对话，或新建 / 加入一个群组。
               </p>
             </div>
           ) : (
@@ -1033,15 +1179,18 @@ export function CloudSocialWorkbench() {
                 ) : (
                   messages.map((message) => {
                     const recalled = Boolean(message.recalledAt);
+                    const attachment = !recalled ? message.attachment : undefined;
                     const ai = !recalled && isAiMessage(message.text);
                     const mine = message.authorUid === profileUid && !ai;
                     const ownMessage = message.authorUid === profileUid;
                     const pending = message.id.startsWith('pending:');
                     const body = recalled
                       ? '已撤回'
-                      : ai
-                        ? message.text.slice(SOCIAL_AI_PREFIX.length).trim()
-                        : message.text;
+                      : attachment
+                        ? ''
+                        : ai
+                          ? message.text.slice(SOCIAL_AI_PREFIX.length).trim()
+                          : message.text;
                     return (
                       <div
                         key={message.id}
@@ -1106,16 +1255,35 @@ export function CloudSocialWorkbench() {
                         <div
                           className={cn(
                             'max-w-[76%] rounded-card px-4 py-2.5 text-body leading-relaxed',
-                            recalled
-                              ? 'border border-white/40 bg-white/20 italic text-muted/70'
-                              : ai
-                                ? 'border border-[rgb(var(--accent))]/30 bg-[rgb(var(--surface))] text-ink/90 shadow-[var(--shadow-neu-sm)]'
-                                : mine
-                                  ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
-                                  : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
+                            attachment
+                              ? 'border border-white/50 bg-[rgb(var(--surface))] p-2.5 text-ink shadow-[var(--shadow-neu-sm)]'
+                              : recalled
+                                ? 'border border-white/40 bg-white/20 italic text-muted/70'
+                                : ai
+                                  ? 'border border-[rgb(var(--accent))]/30 bg-[rgb(var(--surface))] text-ink/90 shadow-[var(--shadow-neu-sm)]'
+                                  : mine
+                                    ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
+                                    : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
                           )}
                         >
-                          {body}
+                          {attachment ? (
+                            <MessageAttachmentCard
+                              attachment={attachment}
+                              busy={attachmentBusy === message.id}
+                              onImport={
+                                attachment.kind === 'project'
+                                  ? () => void importAttachment(message)
+                                  : undefined
+                              }
+                              onView={
+                                attachment.kind === 'chat'
+                                  ? () => setViewingChatAttachment(attachment)
+                                  : undefined
+                              }
+                            />
+                          ) : (
+                            body
+                          )}
                         </div>
                       </div>
                     );
@@ -1183,9 +1351,6 @@ export function CloudSocialWorkbench() {
                     AI 正在生成回复并发送到群聊…
                   </p>
                 ) : null}
-                <p className="mt-2 text-micro leading-relaxed text-muted/55">
-                  离线时消息会先进入本机发件箱，恢复网络后自动发送。
-                </p>
               </div>
             </>
           )}
@@ -1242,6 +1407,37 @@ export function CloudSocialWorkbench() {
             加入群组
           </Button>
         </div>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(viewingChatAttachment)}
+        onClose={() => setViewingChatAttachment(null)}
+        title={viewingChatAttachment?.title ?? '对话片段'}
+        description={
+          viewingChatAttachment?.summary ||
+          (sharedChatTurns.length > 0 ? `${sharedChatTurns.length} 轮对话` : undefined)
+        }
+        width="max-w-lg"
+      >
+        {sharedChatTurns.length === 0 ? (
+          <p className="text-small text-muted">这段分享里没有可显示的文字。</p>
+        ) : (
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+            {sharedChatTurns.map((turn, index) => (
+              <div
+                key={`${index}-${turn.role}`}
+                className="rounded-control border border-white/50 bg-white/35 p-3"
+              >
+                <div className="font-mono text-micro uppercase tracking-[0.14em] text-muted/60">
+                  {turn.role === 'user' ? '提问' : '回答'}
+                </div>
+                <p className="mt-1 whitespace-pre-wrap text-small leading-relaxed text-ink/85">
+                  {turn.text}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </Dialog>
 
       <Dialog

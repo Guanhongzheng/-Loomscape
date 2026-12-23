@@ -1,15 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes } from 'react';
 import {
   AudioLines,
   BookOpen,
   Clapperboard,
   Frame,
   PenLine,
+  Share2,
   type LucideIcon,
 } from 'lucide-react';
 import { WorkbenchHeader } from '@/components/studio/workbench';
+import { ShareToFriendDialog, type SharePayload } from '@/components/studio/share-to-friend';
+import { Button } from '@/components/ui/button';
+import { useMagneticMotion } from '@/components/ui/magnetic';
+import { toast } from '@/components/ui/toast';
+import { useAuth } from '@/lib/auth';
+import { listRecentProjects } from '@/lib/projects';
 import type { CreateTab } from '@/lib/create-tabs';
 import { cn } from '@/lib/cn';
 import TextWorkbench from './text-workbench';
@@ -23,6 +30,11 @@ type TabDef = {
   label: string;
   icon: LucideIcon;
 };
+
+function MagneticTab(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  const magnetic = useMagneticMotion<HTMLButtonElement>();
+  return <button {...props} {...magnetic} />;
+}
 
 const TABS: TabDef[] = [
   {
@@ -60,7 +72,32 @@ const TABS: TabDef[] = [
  * up in memory.
  */
 export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTab }) {
+  const { user } = useAuth();
   const [tab, setTab] = useState<CreateTab>(initialTab);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+
+  const shareLatest = async () => {
+    if (!user || shareBusy) return;
+    setShareBusy(true);
+    try {
+      const [project] = await listRecentProjects(user.id, tab, 1);
+      if (!project) {
+        toast('先在当前工具保存一件作品', 'error');
+        return;
+      }
+      setSharePayload({
+        kind: 'project',
+        title: project.title,
+        summary: project.summary,
+        data: { projectKind: project.kind, payload: project.payload },
+      });
+      setShareOpen(true);
+    } finally {
+      setShareBusy(false);
+    }
+  };
 
   // The route can change ?tab= while this workspace stays mounted (for
   // example when the AI cursor hands a selection to another tool).
@@ -70,7 +107,16 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <WorkbenchHeader index="01" title="创作" />
+      <WorkbenchHeader
+        index="01"
+        title="创作"
+        actions={
+          <Button variant="soft" size="sm" disabled={shareBusy} onClick={() => void shareLatest()}>
+            <Share2 size={13} />
+            分享最近作品
+          </Button>
+        }
+      />
 
       {/* One row on phones too: wrapping pushed 故事 onto a line of its own. */}
       <div
@@ -82,7 +128,7 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
           const Icon = row.icon;
           const on = row.id === tab;
           return (
-            <button
+            <MagneticTab
               key={row.id}
               type="button"
               role="tab"
@@ -103,7 +149,7 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
                 className={on ? 'text-[rgb(var(--surface))]' : 'text-muted/80'}
               />
               {row.label}
-            </button>
+            </MagneticTab>
           );
         })}
       </div>
@@ -115,6 +161,14 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
         {tab === 'voice' ? <VoiceWorkbench /> : null}
         {tab === 'story' ? <StoryWorkbench /> : null}
       </div>
+
+      {sharePayload ? (
+        <ShareToFriendDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          payload={sharePayload}
+        />
+      ) : null}
     </div>
   );
 }

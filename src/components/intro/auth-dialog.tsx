@@ -6,7 +6,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input, Field } from '@/components/ui/field';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/controls';
-import { useAuth } from '@/lib/auth';
+import { passwordProblem, useAuth } from '@/lib/auth';
 import { cloudConfigured } from '@/lib/supabase';
 import { toast } from '@/components/ui/toast';
 import { describeError } from '@/lib/errors';
@@ -56,6 +56,11 @@ export function AuthDialog({
         onSuccess?.();
         onClose();
       } else {
+        const issue = passwordProblem(password);
+        if (issue) {
+          setError(issue);
+          return;
+        }
         const result = await register(email, password, handle);
         if (result.needsConfirmation) {
           setConfirmationEmail(email.trim());
@@ -175,7 +180,7 @@ export function AuthDialog({
               label="密码"
               hint={
                 mode === 'register'
-                  ? '至少 8 位；注册后需要打开邮件中的确认链接。'
+                  ? '至少 8 位，只能包含数字和字母；注册后需要打开邮件中的确认链接。'
                   : undefined
               }
             >

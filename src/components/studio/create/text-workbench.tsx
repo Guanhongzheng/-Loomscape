@@ -7,7 +7,7 @@ import type { Message } from 'ai';
 import { Check, Copy, Loader2, RotateCcw, Save, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/field';
-import { Segmented, Slider, Switch } from '@/components/ui/controls';
+import { Segmented, Switch } from '@/components/ui/controls';
 import { EmptyState, Panel } from '@/components/studio/workbench';
 import { RichText } from '@/components/studio/rich-text';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
@@ -68,7 +68,6 @@ const TEXT_DRAFT_PREFIX = 'loomscape:text-draft:v1:';
 type StoredTextDraft = {
   brief?: unknown;
   tone?: unknown;
-  length?: unknown;
   memoryOn?: unknown;
   localTurns?: unknown;
   messages?: unknown;
@@ -158,7 +157,7 @@ export default function TextWorkbench() {
 
   const [brief, setBrief] = useState('');
   const [tone, setTone] = useState<Tone>('克制');
-  const [length, setLength] = useState(60);
+
   const [memoryOn, setMemoryOn] = useState(true);
   const [memoryDepth, setMemoryDepth] = useState<MemoryDepth>('mid');
   const [copied, setCopied] = useState<string | null>(null);
@@ -184,7 +183,6 @@ export default function TextWorkbench() {
       messages: current,
       system,
       temperature: tone === '锋利' ? 0.9 : tone === '明亮' ? 0.8 : 0.6,
-      maxTokens: Math.round(360 + length * 16),
       baseUrl: endpoints.text.baseUrl,
       apiKey: endpoints.text.apiKey,
       model: endpoints.text.model,
@@ -224,9 +222,6 @@ export default function TextWorkbench() {
         if (typeof draft.tone === 'string' && TONES.includes(draft.tone as Tone)) {
           setTone(draft.tone as Tone);
         }
-        if (typeof draft.length === 'number' && draft.length >= 20 && draft.length <= 100) {
-          setLength(Math.round(draft.length));
-        }
         if (typeof draft.memoryOn === 'boolean') setMemoryOn(draft.memoryOn);
         const restoredTurns = reviveTurns(draft.localTurns);
         if (restoredTurns.length) setLocalTurns(restoredTurns);
@@ -253,7 +248,6 @@ export default function TextWorkbench() {
           JSON.stringify({
             brief,
             tone,
-            length,
             memoryOn,
             localTurns,
             messages,
@@ -265,7 +259,7 @@ export default function TextWorkbench() {
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draftKey, draftReady, brief, tone, length, memoryOn, localTurns, messages]);
+  }, [draftKey, draftReady, brief, tone, memoryOn, localTurns, messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -285,9 +279,7 @@ export default function TextWorkbench() {
 
     const depthPolicy = MEMORY_DEPTH_POLICY[memoryDepth];
     const historyTokens = localMode ? 0 : approximateTokens(messages.map(textOf).join('\n'));
-    const outputTokens = localMode
-      ? Math.min(240, Math.round(80 + length * 3))
-      : Math.round(360 + length * 16);
+    const outputTokens = localMode ? 512 : 1600;
     const contextTokens = contextBudgetFor(memoryDepth, {
       contextWindow: localMode ? (localModel?.contextWindow ?? 32_768) : 32_768,
       outputTokens,
@@ -303,7 +295,7 @@ export default function TextWorkbench() {
     setLastRecall(recall);
     const recalled = recall?.hits ?? [];
     const context = composeRagContextByTokens(toRagSources(recalled), contextTokens);
-    const prompt = `${text}\n\n语气：${tone}。篇幅约 ${length * 6} 字。`;
+    const prompt = `${text}\n\n语气：${tone}。`;
 
     if (localMode) {
       const model = localModel;
@@ -330,9 +322,6 @@ export default function TextWorkbench() {
           backendPreference: prefs.backend,
           system: context ? `${system}\n\n${context}` : system,
           turns: [{ role: 'user', content: prompt }],
-          // On-device decoding runs at a few tokens per second; 700 tokens
-          // would take minutes, so the local path keeps the budget short.
-          maxTokens: Math.min(240, Math.round(80 + length * 3)),
           temperature: tone === '锋利' ? 0.9 : tone === '明亮' ? 0.8 : 0.6,
           signal: controller.signal,
           onToken: (chunk) => {
@@ -490,15 +479,6 @@ export default function TextWorkbench() {
                   options={TONES.map((item) => ({ value: item, label: item }))}
                 />
               </div>
-
-              <Slider
-                label="篇幅"
-                min={20}
-                max={100}
-                value={length}
-                display={`约 ${length * 6} 字`}
-                onChange={setLength}
-              />
 
               <Switch
                 checked={memoryOn}

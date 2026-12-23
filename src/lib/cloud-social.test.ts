@@ -70,6 +70,18 @@ describe('cloud social mappers', () => {
         recalled_at: '2026-12-16T05:02:00.000Z',
       }),
     ).toMatchObject({ recalledAt: Date.parse('2026-12-16T05:02:00.000Z') });
+    expect(
+      mapCloudMessage({
+        ...row,
+        attachment_kind: 'project',
+        attachment: {
+          kind: 'project',
+          title: '夜里的光',
+          summary: '一份文本分享',
+          data: { projectKind: 'text', payload: { text: '正文' } },
+        },
+      }).attachment,
+    ).toMatchObject({ kind: 'project', title: '夜里的光' });
   });
 
   it('maps incoming and outgoing friend requests', () => {
@@ -196,5 +208,6 @@ describe('cloud social mappers', () => {
     expect(mapCloudSocialError({ message: 'already_friends' }).message).toBe(
       '你们已经是好友了',
     );
+    expect(mapCloudSocialError({ message: 'attachment_too_large' }).message).toContain('1.5 MB');
   });
 });

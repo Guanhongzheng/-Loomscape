@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import type { Message } from 'ai';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
+import { ShareToFriendDialog } from '@/components/studio/share-to-friend';
+import { Button } from '@/components/ui/button';
+import { Share2 } from 'lucide-react';
 import { textOf } from '@/components/studio/chat-parts';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
@@ -93,6 +96,7 @@ export default function ChatWorkbench() {
   const [activeId, setActiveId] = useState(() => newChatId());
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   // A title typed by the person survives later saves; an empty one means
@@ -574,9 +578,29 @@ export default function ChatWorkbench() {
         ? `云端 · ${endpoints.text.model}`
         : '云端 · 未配置';
 
+  const activeSession = sessions.find((row) => row.id === activeId);
+  const sharedChatTitle =
+    activeSession?.title ||
+    turns.find((turn) => turn.role === 'user')?.text.trim().slice(0, 48) ||
+    '对话分享';
+
   return (
     <div className="chat-page xl:flex xl:h-full xl:min-h-0 xl:flex-col">
-      <WorkbenchHeader index="02" title="对话" />
+      <WorkbenchHeader
+        index="02"
+        title="对话"
+        actions={
+          <Button
+            variant="soft"
+            size="sm"
+            disabled={turns.length === 0}
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2 size={13} />
+            分享给好友
+          </Button>
+        }
+      />
 
       <div className="grid min-h-0 grid-cols-1 gap-5 xl:flex-1 xl:min-h-0 xl:grid-cols-[240px_minmax(0,1fr)_270px]">
         <div className="order-2 flex min-h-0 flex-col xl:order-1 xl:h-full">
@@ -682,6 +706,22 @@ export default function ChatWorkbench() {
           />
         </div>
       </div>
+
+      <ShareToFriendDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        payload={{
+          kind: 'chat',
+          title: sharedChatTitle,
+          summary: `${turns.length} 轮对话`,
+          data: {
+            turns: turns.slice(-40).map((turn) => ({
+              role: turn.role,
+              text: turn.text,
+            })),
+          },
+        }}
+      />
     </div>
   );
 }

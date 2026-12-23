@@ -79,6 +79,17 @@ function validEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+/** New passwords are alphanumeric only; existing accounts keep their login. */
+export function passwordProblem(password: string): string | null {
+  if (!/^[A-Za-z0-9]+$/.test(password)) {
+    return '密码只能包含数字和字母';
+  }
+  if (password.length < 8) {
+    return '密码至少需要 8 位字符';
+  }
+  return null;
+}
+
 function toError(error: { message?: string } | null | undefined): Error {
   const message = (error?.message ?? '').toLowerCase();
   if (message.includes('invalid login credentials')) return new Error('邮箱或密码不正确');
@@ -276,7 +287,8 @@ export const useAuth = create<AuthState>((set, getState) => ({
   register: async (email, password, handle) => {
     const address = normalizeEmail(email);
     if (!validEmail(address)) throw new Error('请输入有效的邮箱地址');
-    if (password.length < 8) throw new Error('密码至少需要 8 位字符');
+    const issue = passwordProblem(password);
+    if (issue) throw new Error(issue);
 
     const client = getSupabase();
     if (!client) throw new Error('云端账号未配置，当前只能使用访客模式');

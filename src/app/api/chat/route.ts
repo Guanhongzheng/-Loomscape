@@ -81,12 +81,14 @@ export async function POST(request: NextRequest) {
     (body.system ?? '').trim() ||
     '你是一位中文写作编辑。直接给出可用的文本，不写开场白，不解释创作过程。';
 
+  const requestedMaxTokens =
+    typeof body.maxTokens === 'number' ? body.maxTokens : undefined;
   const result = streamText({
     model,
     system,
     messages,
     temperature: typeof body.temperature === 'number' ? body.temperature : 0.7,
-    maxTokens: typeof body.maxTokens === 'number' ? body.maxTokens : 1600,
+    ...(requestedMaxTokens === undefined ? {} : { maxTokens: requestedMaxTokens }),
     maxSteps: 3,
     tools: {
       style_guide: tool({

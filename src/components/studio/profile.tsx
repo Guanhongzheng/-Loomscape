@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, LogOut, Pencil, X } from 'lucide-react';
+import { Camera, Check, Copy, LogOut, Pencil, X } from 'lucide-react';
 import { profileDisplayName, useAuth, type Profile } from '@/lib/auth';
+import { useMagneticMotion } from '@/components/ui/magnetic';
 import { cn } from '@/lib/cn';
 
 /** 256px is plenty for a 66px avatar and keeps the data URL small. */
@@ -40,14 +41,55 @@ export function SidebarProfile({
   onEdit,
   onLogin,
   onLogout,
+  compact = false,
 }: {
   user: Profile | null;
   onEdit: () => void;
   onLogin: () => void;
   onLogout: () => void;
+  compact?: boolean;
 }) {
   const name = profileDisplayName(user) || '未登录';
   const bio = user?.bio?.trim();
+  const [copiedUid, setCopiedUid] = useState(false);
+  const editMagnetic = useMagneticMotion<HTMLButtonElement>();
+  const loginMagnetic = useMagneticMotion<HTMLButtonElement>();
+
+  const copyUid = async () => {
+    if (!user) return;
+    try {
+      await navigator.clipboard.writeText(user.uid);
+      setCopiedUid(true);
+      window.setTimeout(() => setCopiedUid(false), 1500);
+    } catch {
+      // Clipboard access is optional; the UID stays selectable in the card.
+    }
+  };
+
+  if (compact) {
+    return (
+      <div className="mx-2 overflow-hidden rounded-panel border border-[rgb(var(--ink))]/10 bg-white/55 p-2 backdrop-blur-md">
+        <button
+          type="button"
+          onClick={user ? onEdit : onLogin}
+          {...(user ? editMagnetic : loginMagnetic)}
+          aria-label={user ? '编辑资料' : '登录 / 注册'}
+          title={user ? name : '登录 / 注册'}
+          className="flex w-full flex-col items-center gap-1.5 rounded-lg px-1 py-2 text-meta text-ink/80 transition-colors hover:bg-white/60"
+        >
+          <span className="profile-avatar grid h-9 w-9 place-items-center overflow-hidden rounded-full border-2 border-white/80 font-serif text-body text-[rgb(var(--accent))] shadow-[0_10px_24px_-14px_rgba(0,0,0,0.8)]">
+            {user?.avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              initialOf(user)
+            )}
+          </span>
+          <span className="text-micro text-muted/70">{user ? '资料' : '登录'}</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-4 overflow-hidden rounded-panel border border-[rgb(var(--ink))]/10 bg-white/55 backdrop-blur-md">
@@ -84,8 +126,23 @@ export function SidebarProfile({
             </span>
           ) : null}
         </div>
-        <div className="mt-1 font-mono text-meta tracking-[0.08em] text-muted/80">
-          {user ? `@${user.uid}` : '尚未登录云端账号'}
+        <div className="mt-1 flex items-center justify-center gap-1 font-mono text-meta tracking-[0.08em] text-muted/80">
+          {user ? (
+            <>
+              <span>@{user.uid}</span>
+              <button
+                type="button"
+                onClick={() => void copyUid()}
+                aria-label="复制云端 UID"
+                title={copiedUid ? '已复制' : '复制云端 UID'}
+                className="grid h-5 w-5 place-items-center rounded-md text-muted/60 transition-colors hover:bg-white/60 hover:text-ink"
+              >
+                {copiedUid ? <Check size={11} /> : <Copy size={11} />}
+              </button>
+            </>
+          ) : (
+            '尚未登录云端账号'
+          )}
         </div>
         <p className="mt-1.5 min-h-[15px] text-meta leading-relaxed text-ink/65">
           {bio ? `「${bio}」` : '还没有个签'}
@@ -96,6 +153,7 @@ export function SidebarProfile({
             <button
               type="button"
               onClick={onEdit}
+              {...editMagnetic}
               className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-meta text-ink/80 transition-colors hover:bg-white"
             >
               <Pencil size={11} strokeWidth={1.8} />
@@ -105,6 +163,7 @@ export function SidebarProfile({
             <button
               type="button"
               onClick={onLogin}
+              {...loginMagnetic}
               className="flex h-7 flex-1 items-center justify-center rounded-full border border-[rgb(var(--ink))]/10 bg-white/70 text-meta text-ink/80 transition-colors hover:bg-white"
             >
               登录 / 注册

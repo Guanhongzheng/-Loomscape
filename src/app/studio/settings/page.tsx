@@ -229,6 +229,37 @@ export default function SettingsPage() {
     });
   }, []);
 
+  useEffect(() => {
+    const scroller = document.getElementById('studio-main');
+    if (!scroller) return;
+    let frame = 0;
+
+    const update = () => {
+      const threshold = scroller.getBoundingClientRect().top + 128;
+      let current = SETTINGS_SECTION_IDS[0] ?? 'appearance';
+      for (const id of SETTINGS_SECTION_IDS) {
+        const section = document.getElementById(id);
+        if (!section) continue;
+        if (section.getBoundingClientRect().top <= threshold) current = id;
+        else break;
+      }
+      setActiveSetting((previous) => (previous === current ? previous : current));
+    };
+    const onScroll = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      scroller.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
   const reloadMemories = () => {
     if (!user) return;
     listMemories(user.id).then((rows) => setMemories(rows));
@@ -685,7 +716,7 @@ export default function SettingsPage() {
         >
         <VaultPanel />
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="space-y-5">
           <Panel
             id="memory"
             title="记忆"

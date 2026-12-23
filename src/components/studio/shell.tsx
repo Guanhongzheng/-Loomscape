@@ -1,10 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import { Loader2, LogIn, LogOut, MoreHorizontal, Plus, UserRound } from 'lucide-react';
+import {
+  Loader2,
+  LogIn,
+  LogOut,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  UserRound,
+} from 'lucide-react';
 import { profileDisplayName, useAuth } from '@/lib/auth';
 import { useEndpoints } from '@/lib/endpoint-store';
 import { useStudioTitle } from '@/lib/studio-title';
@@ -24,9 +33,17 @@ import { ProfileDialog, SidebarProfile } from './profile';
 import { Button } from '@/components/ui/button';
 import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { Dialog } from '@/components/ui/dialog';
+import { useMagneticMotion } from '@/components/ui/magnetic';
 
 /** Failures that come from hitting a browser limit rather than from our code. */
 const RUNTIME_LIMIT = /Response|ArrayBuffer|supported range|out of memory|RangeError|WebAssembly/i;
+
+const RAIL_STORAGE_KEY = 'loomscape:rail-collapsed';
+
+function MagneticRailLink(props: ComponentProps<typeof Link>) {
+  const magnetic = useMagneticMotion<HTMLAnchorElement>();
+  return <Link {...props} {...magnetic} />;
+}
 
 /**
  * The workspace splits its navigation in two: a thin top bar carrying the
@@ -52,6 +69,7 @@ export function StudioShell({
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
   const pageTitle = useStudioTitle((state) => state.title);
   const unread = useUnread((state) => unreadTotal(state));
   const loadUnread = useUnread((state) => state.load);
@@ -71,6 +89,26 @@ export function StudioShell({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    try {
+      setRailCollapsed(window.localStorage.getItem(RAIL_STORAGE_KEY) === '1');
+    } catch {
+      // Storage may be blocked; the rail still works for this session.
+    }
+  }, []);
+
+  const toggleRail = () => {
+    setRailCollapsed((collapsed) => {
+      const next = !collapsed;
+      try {
+        window.localStorage.setItem(RAIL_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Keep the in-memory state when storage is unavailable.
+      }
+      return next;
+    });
+  };
 
   const loadEngines = useEngines((state) => state.load);
   const models = useModelRuntime((state) => state.models);
@@ -123,7 +161,9 @@ export function StudioShell({
     pathname.startsWith('/studio/timeline/') ||
     pathname === '/studio/social' ||
     pathname.startsWith('/studio/social/friend/') ||
-    pathname === '/studio/shared';
+    pathname === '/studio/shared' ||
+    pathname === '/studio/settings' ||
+    pathname.startsWith('/studio/settings/');
   const fillViewport = pathname === '/studio/chat';
   const viewportLocked = fixedViewport && !gated;
   const progress = active ? Math.round((models[active.id]?.progress ?? 0) * 100) : 0;
@@ -171,16 +211,42 @@ export function StudioShell({
       */}
       <aside
         data-shell-nav=""
-        className="relative z-10 hidden w-[232px] shrink-0 flex-col border-r border-white/60 bg-white/45 text-ink shadow-[12px_0_44px_-34px_rgba(61,54,72,0.35)] backdrop-blur-2xl xl:flex"
+        data-rail-collapsed={railCollapsed ? 'true' : undefined}
+        className={cn(
+          'relative z-10 hidden shrink-0 flex-col overflow-hidden border-r border-white/60 bg-white/45 text-ink shadow-[12px_0_44px_-34px_rgba(61,54,72,0.35)] backdrop-blur-2xl transition-[width] duration-300 ease-weave xl:flex',
+          railCollapsed ? 'w-[76px]' : 'w-[232px]',
+        )}
       >
-        <div className="px-4 pb-3 pt-4">
-          <Link href={homeHref} onClick={() => onHome?.()}>
-            <Wordmark size="sm" showMark={false} />
-          </Link>
+        <div
+          className={cn(
+            'flex items-center pb-3 pt-4',
+            railCollapsed ? 'justify-center px-2' : 'justify-between px-4',
+          )}
+        >
+          {!railCollapsed ? (
+            <MagneticRailLink href={homeHref} onClick={() => onHome?.()} title="织境">
+              <Wordmark size="sm" showMark={false} />
+            </MagneticRailLink>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={railCollapsed ? '展开导航' : '收起导航'}
+            title={railCollapsed ? '展开导航' : '收起导航'}
+            onClick={toggleRail}
+            className="shrink-0 text-muted hover:text-ink"
+          >
+            {railCollapsed ? (
+              <PanelLeftOpen size={16} strokeWidth={1.7} />
+            ) : (
+              <PanelLeftClose size={16} strokeWidth={1.7} />
+            )}
+          </Button>
         </div>
 
         <div data-uid={user?.uid ?? ''} data-user-id={user?.id ?? ''}>
           <SidebarProfile
+            compact={railCollapsed}
             user={user}
             onEdit={() => setProfileOpen(true)}
             onLogin={() => setAuthOpen(true)}
@@ -191,92 +257,134 @@ export function StudioShell({
           />
         </div>
 
-        <div className="px-4 pt-3">
-          <Link
+        <div className={cn('pt-3', railCollapsed ? 'px-2' : 'px-4')}>
+          <MagneticRailLink
             href="/studio/create"
-            className="flex items-center justify-between rounded-control border border-[rgb(var(--copper)/0.55)] bg-[rgb(var(--copper)/0.34)] px-3.5 py-2.5 text-small text-ink/90 transition-colors hover:bg-[rgb(var(--copper)/0.45)]"
+            aria-label="新建创作"
+            title="新建创作"
+            className={cn(
+              'flex items-center rounded-control border border-[rgb(var(--copper)/0.55)] bg-[rgb(var(--copper)/0.34)] text-small text-ink/90 transition-colors hover:bg-[rgb(var(--copper)/0.45)]',
+              railCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between px-3.5 py-2.5',
+            )}
           >
-            <span>新建创作</span>
+            {railCollapsed ? null : <span>新建创作</span>}
             <Plus size={14} strokeWidth={1.8} />
-          </Link>
+          </MagneticRailLink>
         </div>
 
         <motion.nav
           layoutScroll
           aria-label="工作台切换"
-          className="mt-4 flex flex-1 flex-col gap-4 overflow-y-auto px-3 pb-2"
+          className={cn(
+            'mt-4 flex flex-1 flex-col gap-3 overflow-y-auto pb-2',
+            railCollapsed ? 'px-2' : 'px-3',
+          )}
         >
           <LayoutGroup id="rail-nav">
-          {RAIL_GROUPS.map((group) => (
-            <div key={group.id}>
-              <p className="px-3 pb-2 text-meta font-medium tracking-wide text-muted/70">
-                {group.label}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const href = item.href === '/studio' ? overviewHref : item.href;
-                  const active = isActive(item.href);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={href}
-                      aria-current={active ? 'page' : undefined}
+            {RAIL_GROUPS.map((group) => (
+              <div key={group.id}>
+                {railCollapsed ? null : (
+                  <p className="px-3 pb-2 text-meta font-medium tracking-wide text-muted/70">
+                    {group.label}
+                  </p>
+                )}
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const href = item.href === '/studio' ? overviewHref : item.href;
+                    const active = isActive(item.href);
+                    const Icon = item.icon;
+                    return (
+                      <MagneticRailLink
+                        key={item.href}
+                        href={href}
+                        aria-current={active ? 'page' : undefined}
+                        aria-label={railCollapsed ? item.title : undefined}
+                        title={item.title}
+                        className={cn(
+                          'group relative flex items-center overflow-hidden rounded-control text-body transition-colors duration-200',
+                          railCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2',
+                          active
+                            ? 'font-medium text-[rgb(var(--surface))]'
+                            : 'text-muted hover:bg-white/[0.06] hover:text-ink',
+                        )}
+                      >
+                        {active ? <NavActivePill layoutId="rail-active" /> : null}
+                        <span
+                          className={cn(
+                            'relative z-10 flex min-w-0 flex-1 items-center',
+                            railCollapsed ? 'justify-center' : 'gap-3',
+                          )}
+                        >
+                          <Icon
+                            size={17}
+                            strokeWidth={1.7}
+                            className="shrink-0 transition-transform duration-300 ease-weave group-hover:-translate-y-0.5 group-hover:scale-110"
+                          />
+                          {railCollapsed ? null : (
+                            <span className="truncate">{item.title}</span>
+                          )}
+                          {item.href === '/studio/social' && unread > 0 ? (
+                            railCollapsed ? (
+                              <span
+                                aria-label={unread + ' 条未读'}
+                                className="absolute right-1 top-1.5 h-1.5 w-1.5 rounded-full bg-[#b4453a]"
+                              />
+                            ) : (
+                              <span
+                                aria-label={unread + ' 条未读'}
+                                className="ml-auto grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#b4453a] px-1 font-mono text-micro leading-none text-white"
+                              >
+                                {unread > 99 ? '99+' : unread}
+                              </span>
+                            )
+                          ) : null}
+                        </span>
+                      </MagneticRailLink>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+
+            <div className="mt-auto border-t border-[rgb(var(--ink))]/10 pt-3">
+              {SYSTEM_NAV.map((item) => {
+                const active = isActive(item.href);
+                const Icon = item.icon;
+                return (
+                  <MagneticRailLink
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={railCollapsed ? item.title : undefined}
+                    title={item.title}
+                    className={cn(
+                      'group relative flex items-center overflow-hidden rounded-control text-body transition-colors duration-200',
+                      railCollapsed ? 'justify-center px-2 py-2.5' : 'gap-3 px-3 py-2',
+                      active
+                        ? 'font-medium text-[rgb(var(--surface))]'
+                        : 'text-muted hover:bg-white/[0.06] hover:text-ink',
+                    )}
+                  >
+                    {active ? <NavActivePill layoutId="rail-active" /> : null}
+                    <span
                       className={cn(
-                        'group relative flex items-center gap-3 overflow-hidden rounded-control px-3 py-2 text-body transition-colors duration-200',
-                        active
-                          ? 'font-medium text-[rgb(var(--surface))]'
-                          : 'text-muted hover:bg-white/[0.06] hover:text-ink',
+                        'relative z-10 flex min-w-0 flex-1 items-center',
+                        railCollapsed ? 'justify-center' : 'gap-3',
                       )}
                     >
-                      {active ? <NavActivePill layoutId="rail-active" /> : null}
-                      <span className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
-                        <Icon size={17} strokeWidth={1.7} className="shrink-0" />
-                        <span className="truncate">{item.title}</span>
-                        {item.href === '/studio/social' && unread > 0 ? (
-                          <span
-                            aria-label={`${unread} 条未读`}
-                            className="ml-auto grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#b4453a] px-1 font-mono text-micro leading-none text-white"
-                          >
-                            {unread > 99 ? '99+' : unread}
-                          </span>
-                        ) : null}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
+                      <Icon
+                        size={17}
+                        strokeWidth={1.7}
+                        className="shrink-0 transition-transform duration-300 ease-weave group-hover:-translate-y-0.5 group-hover:scale-110"
+                      />
+                      {railCollapsed ? null : <span className="truncate">{item.title}</span>}
+                    </span>
+                  </MagneticRailLink>
+                );
+              })}
             </div>
-          ))}
-
-          <div className="mt-auto border-t border-[rgb(var(--ink))]/10 pt-3">
-            {SYSTEM_NAV.map((item) => {
-              const active = isActive(item.href);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'group relative flex items-center gap-3 overflow-hidden rounded-control px-3 py-2 text-body transition-colors duration-200',
-                    active
-                      ? 'font-medium text-[rgb(var(--surface))]'
-                      : 'text-muted hover:bg-white/[0.06] hover:text-ink',
-                  )}
-                >
-                  {active ? <NavActivePill layoutId="rail-active" /> : null}
-                  <span className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
-                    <Icon size={17} strokeWidth={1.7} className="shrink-0" />
-                    <span className="truncate">{item.title}</span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
           </LayoutGroup>
         </motion.nav>
-
       </aside>
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col bg-white/40">

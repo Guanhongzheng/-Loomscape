@@ -44,6 +44,16 @@ describe('social AI helpers', () => {
         }),
         message({ id: 'pending:x', text: '待发送内容' }),
         message({ id: 'm3', text: '', recalledAt: 200 }),
+        message({
+          id: 'm4',
+          text: '分享了一件作品：夜里的光',
+          attachment: {
+            kind: 'project',
+            title: '夜里的光',
+            summary: '',
+            data: { projectKind: 'text', payload: {} },
+          },
+        }),
       ],
       '@AI 继续',
     );
@@ -51,6 +61,7 @@ describe('social AI helpers', () => {
     expect(prompt).toContain('AI 助手: 上次的回答');
     expect(prompt).not.toContain('待发送内容');
     expect(prompt).not.toContain('阿织:');
+    expect(prompt).not.toContain('分享了一件作品');
     expect(prompt).toContain('请回答这条 @AI 消息：');
     expect(prompt).toContain('@AI 继续');
   });
