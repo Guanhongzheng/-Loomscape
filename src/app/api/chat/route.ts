@@ -44,6 +44,13 @@ export async function POST(request: NextRequest) {
         wire?: string;
         /** Optional model for turns that carry an image. */
         visionModel?: string;
+        /** Independent external vision endpoint, used when an image is present. */
+        vision?: {
+          baseUrl?: string;
+          apiKey?: string;
+          model?: string;
+          wire?: string;
+        };
       }
     | null;
 
@@ -61,20 +68,45 @@ export async function POST(request: NextRequest) {
     return jsonError(error instanceof Error ? error.message : '端点不可用', 400);
   }
 
-  // Images change which model can answer. The endpoint (baseUrl / key) stays
-  // the same: vision is a message shape, not a fifth channel.
+  // An independent vision endpoint can override the text endpoint for turns
+  // that carry images. Sending it is conditional on the client having a usable
+  // vision channel; otherwise the older text-endpoint vision fallback applies.
+  const visionRequest =
+    body.vision && typeof body.vision === 'object' && !Array.isArray(body.vision)
+      ? body.vision
+      : null;
+  const visionConfig = visionRequest ? resolve('vision', visionRequest) : null;
+  if (visionConfig) {
+    try {
+      assertPublicUrl(visionConfig.baseUrl);
+    } catch (error) {
+      return jsonError(error instanceof Error ? error.message : '视觉端点不可用', 400);
+    }
+  }
+
   const visionModel = (body.visionModel ?? '').trim();
   const carriesImage = hasImages(messages);
-  if (carriesImage && !visionModel && !looksVisionCapable(config.model)) {
-    return jsonError('当前文本模型未配置视觉能力，请在设置里填写「视觉模型」。', 412);
+  if (
+    carriesImage &&
+    !visionConfig &&
+    !visionModel &&
+    !looksVisionCapable(config.model)
+  ) {
+    return jsonError(
+      '当前文本模型未配置视觉能力，请在外部端点配置「视觉」通道，或填写文本端点的「视觉模型」。',
+      412,
+    );
   }
-  const modelId = carriesImage ? visionModel || config.model : config.model;
+  const answerConfig = carriesImage && visionConfig ? visionConfig : config;
+  const modelId = carriesImage
+    ? visionConfig?.model || visionModel || config.model
+    : config.model;
 
   const model = buildLanguageModel({
-    baseUrl: config.baseUrl,
-    apiKey: config.apiKey,
+    baseUrl: answerConfig.baseUrl,
+    apiKey: answerConfig.apiKey,
     model: modelId,
-    wire: body.wire,
+    wire: carriesImage && visionConfig ? visionRequest?.wire : body.wire,
   });
 
   const system =

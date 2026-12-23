@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.11.4`
+- 版本：`0.12.0`
 - 许可证：MIT
 
 ## 功能
@@ -17,6 +17,7 @@ Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记�
 - **AI 光标**：停留后左右晃动鼠标或按 `Alt+Shift+K`，可直接用自然语言打开工具、切换页面和填写内容。
 - **编辑器体验**：六套色卡、磁吸导航、原位展开、卡片追光与原生 `prefers-reduced-motion` 支持。
 - **MCP Server**：提供分块、字数统计、标题建议和光标动作规划等纯函数工具。
+- **外部端点**：嵌入、图像、语音、视觉独立配置；视觉通道默认使用 PaddleOCR-VL，聊天附图时优先调用。
 - **数据与隐私**：支持本地备份导出/导入、密钥保险箱、纯本机模式和网络记录。
 
 ## 环境要求
@@ -50,8 +51,9 @@ npm run dev
 | 图像 | `Kwai-Kolors/Kolors` |
 | 嵌入 | `BAAI/bge-m3` |
 | 语音 | `XingChenAGI/XingChenGSR-V1.0` |
+| 视觉 | `PaddlePaddle/PaddleOCR-VL-1.5` |
 
-三者共用同一个 `https://api.siliconflow.cn/v1` 地址和同一个 SiliconFlow Key：图像走 `/images/generations`，嵌入走 `/embeddings`，语音走 `/audio/transcriptions`。
+四者共用同一个 `https://api.siliconflow.cn/v1` 地址和同一个 SiliconFlow Key：图像走 `/images/generations`，嵌入走 `/embeddings`，语音走 `/audio/transcriptions`，视觉走 `/chat/completions`。视觉通道用于聊天附图与 OCR 场景。
 
 在 `.env.local` 中设置一个共享 Key 即可作为上述端点的默认 Key：
 
@@ -68,7 +70,7 @@ SILICONFLOW_API_KEY=
 | 服务商 | 官网 | 用于 |
 | --- | --- | --- |
 | OpenAI | [platform.openai.com](https://platform.openai.com/) | 图像、嵌入、语音 |
-| 硅基流动 SiliconFlow | [siliconflow.cn](https://www.siliconflow.cn/) | 图像、嵌入、语音 |
+| 硅基流动 SiliconFlow | [siliconflow.cn](https://www.siliconflow.cn/) | 图像、嵌入、语音、视觉 |
 | 智谱 AI | [open.bigmodel.cn](https://open.bigmodel.cn/) | 图像、嵌入 |
 | 火山方舟 | [volcengine.com/product/ark](https://www.volcengine.com/product/ark) | 图像 |
 | 腾讯混元 | [hunyuan.tencent.com](https://hunyuan.tencent.com/) | 图像、嵌入 |

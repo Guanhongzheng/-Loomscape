@@ -121,15 +121,18 @@ export type Health = {
   image: boolean;
   speech: boolean;
   embedding: boolean;
+  vision: boolean;
   providers?: Record<string, ProviderKeyStatus>;
 };
 
 export async function readHealth(): Promise<Health> {
   try {
     const response = await fetch('/api/health', { cache: 'no-store' });
-    if (!response.ok) return { text: false, image: false, speech: false, embedding: false };
+    if (!response.ok) {
+      return { text: false, image: false, speech: false, embedding: false, vision: false };
+    }
     return (await response.json()) as Health;
   } catch {
-    return { text: false, image: false, speech: false, embedding: false };
+    return { text: false, image: false, speech: false, embedding: false, vision: false };
   }
 }

@@ -38,7 +38,7 @@ export type Endpoint = {
  * to block a request that names one explicitly.
  */
 const VISION_MODEL =
-  /gpt-4o(?!-tts)|gpt-4\.1|gpt-5|gemini|qwen.*vl|glm-4v|claude-(3|4)|doubao.*vision|internvl|llava/i;
+  /gpt-4o(?!-tts)|gpt-4\.1|gpt-5|gemini|qwen.*vl|glm-4v|claude-(3|4)|doubao.*vision|internvl|llava|paddleocr|\bocr\b|deepseek.*vl/i;
 const AUDIO_ONLY = /tts|audio|transcribe|embedding|rerank/i;
 
 export function looksVisionCapable(model: string): boolean {
@@ -78,6 +78,12 @@ export const EMPTY_ENDPOINTS: Record<Channel, Endpoint> = {
   speech: {
     channel: 'speech',
     ...defaultEndpointFor('speech'),
+    apiKey: '',
+    updatedAt: 0,
+  },
+  vision: {
+    channel: 'vision',
+    ...defaultEndpointFor('vision'),
     apiKey: '',
     updatedAt: 0,
   },

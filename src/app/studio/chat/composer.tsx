@@ -90,7 +90,7 @@ export function Composer({
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={!visionReady}
-                title={visionReady ? '添加参考图（最多 4 张）' : '先去设置里填写视觉模型'}
+                title={visionReady ? '添加参考图（最多 4 张）' : '先去设置里配置视觉端点'}
                 aria-label="添加图片"
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-control border border-white/60 bg-white/45 text-muted transition-colors hover:bg-white/70 hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
               >

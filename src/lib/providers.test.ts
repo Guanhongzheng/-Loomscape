@@ -62,6 +62,8 @@ describe('provider presets', () => {
     expect(EMPTY_ENDPOINTS.embedding.model).toBe('BAAI/bge-m3');
     expect(EMPTY_ENDPOINTS.speech.preset).toBe('siliconflow-audio');
     expect(EMPTY_ENDPOINTS.speech.model).toBe('XingChenAGI/XingChenGSR-V1.0');
+    expect(EMPTY_ENDPOINTS.vision.preset).toBe('siliconflow-vision');
+    expect(EMPTY_ENDPOINTS.vision.model).toBe('PaddlePaddle/PaddleOCR-VL-1.5');
   });
 
   it('assigns a wire shape that matches the vendor protocol', () => {
@@ -158,6 +160,7 @@ describe('vision capability hint', () => {
     expect(looksVisionCapable('gpt-4o')).toBe(true);
     expect(looksVisionCapable('qwen-vl-max')).toBe(true);
     expect(looksVisionCapable('glm-4v-plus')).toBe(true);
+    expect(looksVisionCapable('PaddlePaddle/PaddleOCR-VL-1.5')).toBe(true);
   });
 
   it('does not claim a text-only model can see', () => {

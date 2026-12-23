@@ -61,7 +61,7 @@ export function trimBase(base: string): string {
 export type Resolved = { baseUrl: string; apiKey: string; model: string; source: 'client' | 'env' };
 
 export function resolve(
-  channel: 'text' | 'image' | 'speech' | 'embedding',
+  channel: 'text' | 'image' | 'speech' | 'embedding' | 'vision',
   body: { baseUrl?: string; apiKey?: string; model?: string },
 ): Resolved | null {
   const prefix =
@@ -71,7 +71,9 @@ export function resolve(
         ? 'IMAGE'
         : channel === 'speech'
           ? 'SPEECH'
-          : 'EMBED';
+          : channel === 'vision'
+            ? 'VISION'
+            : 'EMBED';
   const envBase = process.env[`${prefix}_BASE_URL`] ?? '';
   const envKey = process.env[`${prefix}_API_KEY`] ?? '';
   const envModel = process.env[`${prefix}_MODEL`] ?? '';

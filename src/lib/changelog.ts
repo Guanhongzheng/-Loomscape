@@ -9,6 +9,14 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: '外部端点新增视觉通道，默认接入 SiliconFlow PaddleOCR-VL-1.5' },
+      { kind: 'new', text: '聊天附图优先使用独立视觉端点，未配置时回退文本端点的备用视觉模型' },
+    ],
+  },
+  {
     version: '0.11.4',
     date: '2026-12-23',
     items: [

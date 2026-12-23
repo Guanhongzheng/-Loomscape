@@ -6,7 +6,7 @@ import { useEndpoints } from './endpoint-store';
 import { lockVault } from './vault';
 
 const STORAGE_KEY = 'loomscape:vault';
-const CHANNELS: Channel[] = ['text', 'image', 'speech', 'embedding'];
+const CHANNELS: Channel[] = ['text', 'image', 'speech', 'embedding', 'vision'];
 
 function randomHex(bytes: number): string {
   const buffer = new Uint8Array(bytes);
@@ -59,7 +59,7 @@ export async function resetVaultAndKeys(): Promise<{ hadVault: boolean; channels
   // Anything decrypted during this session lives in the zustand store.
   useEndpoints.setState({
     endpoints: { ...EMPTY_ENDPOINTS },
-    health: { text: false, image: false, speech: false, embedding: false },
+    health: { text: false, image: false, speech: false, embedding: false, vision: false },
   });
 
   return { hadVault, channels };

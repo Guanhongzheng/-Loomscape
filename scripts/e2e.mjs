@@ -612,6 +612,27 @@ async function run() {
     JSON.stringify(settingsCleanup),
   );
 
+  const visionRow = page.getByRole('button', { name: /^视觉/ }).first();
+  await visionRow.click();
+  await page.waitForTimeout(350);
+  const visionDefaults = await page.evaluate(() => {
+    const panel = document.querySelector('#endpoint-panel-vision');
+    const selects = panel ? Array.from(panel.querySelectorAll('select')) : [];
+    const inputs = panel ? Array.from(panel.querySelectorAll('input')) : [];
+    return {
+      preset: selects[0]?.value ?? '',
+      model: inputs.find((input) => input.getAttribute('list') === 'models-vision')?.value ?? '',
+    };
+  });
+  check(
+    '外部端点提供 SiliconFlow 视觉模型',
+    visionDefaults.preset === 'siliconflow-vision' &&
+      visionDefaults.model === 'PaddlePaddle/PaddleOCR-VL-1.5',
+    JSON.stringify(visionDefaults),
+  );
+  await visionRow.click();
+  await page.waitForTimeout(200);
+
   const provider = page.locator('select').filter({ hasText: 'Anthropic Claude' }).first();
   await provider.selectOption({ label: 'DeepSeek' });
   await page.waitForTimeout(300);

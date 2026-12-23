@@ -53,6 +53,12 @@ describe('model route resolution', () => {
       source: 'env',
     });
     expect(image?.apiKey).toBe('sk-open-source-test');
+    const vision = resolve('vision', {});
+    expect(vision).toMatchObject({
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      model: 'PaddlePaddle/PaddleOCR-VL-1.5',
+      source: 'env',
+    });
   });
 
   it('keeps explicit browser connection details ahead of the route', () => {

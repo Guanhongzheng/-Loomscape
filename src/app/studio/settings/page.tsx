@@ -94,6 +94,7 @@ const CHANNELS: Array<{ id: Channel; title: string; note: string }> = [
   { id: 'embedding', title: '嵌入', note: 'OpenAI 兼容的 /embeddings' },
   { id: 'image', title: '图像', note: 'OpenAI · 硅基 · 智谱 · 豆包 · 混元 · Stability' },
   { id: 'speech', title: '语音', note: 'Whisper 兼容的 /audio/transcriptions' },
+  { id: 'vision', title: '视觉', note: 'PaddleOCR-VL 等 /chat/completions' },
 ];
 
 const BASE_URL_EXAMPLES: Record<Channel, string> = {
@@ -101,6 +102,7 @@ const BASE_URL_EXAMPLES: Record<Channel, string> = {
   embedding: 'https://api.siliconflow.cn/v1',
   image: 'https://ark.cn-beijing.volces.com/api/v3',
   speech: 'https://api.groq.com/openai/v1',
+  vision: 'https://api.siliconflow.cn/v1',
 };
 
 /** The path each channel appends, so the hint names the right suffix. */
@@ -109,6 +111,7 @@ const BASE_URL_SUFFIX: Record<Channel, string> = {
   embedding: '/embeddings',
   image: '/images/generations',
   speech: '/audio/transcriptions',
+  vision: '/chat/completions',
 };
 
 const KIND_LABEL: Record<string, string> = {
@@ -504,7 +507,12 @@ export default function SettingsPage() {
       return;
     }
     if (channel !== 'text') {
-      toast('嵌入、图像与语音端点请在对应工作台实测', 'info');
+      toast(
+        channel === 'vision'
+          ? '视觉端点请在聊天里附图实测'
+          : '嵌入、图像与语音端点请在对应工作台实测',
+        'info',
+      );
       return;
     }
     setTesting(channel);
@@ -693,7 +701,7 @@ export default function SettingsPage() {
         <Panel
           id="endpoints"
           title="外部端点"
-          hint="嵌入、图像与语音通道；文本引擎在上方引擎区配置"
+          hint="嵌入、图像、语音与视觉通道；文本引擎在上方引擎区配置"
           className="scroll-mt-6"
         >
           <div className="divide-y divide-[rgb(var(--line))]/45">

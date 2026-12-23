@@ -7,7 +7,7 @@
  * in the deployment environment for the key side).
  */
 
-export type Channel = 'text' | 'image' | 'speech' | 'embedding';
+export type Channel = 'text' | 'image' | 'speech' | 'embedding' | 'vision';
 
 export type WireShape =
   | 'openai-chat'
@@ -301,6 +301,27 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
       source: 'custom',
     },
   ],
+  vision: [
+    {
+      id: 'siliconflow-vision',
+      label: '硅基流动 SiliconFlow',
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      shape: 'openai-chat',
+      note: 'PaddleOCR-VL 等视觉模型，走 /chat/completions',
+      models: ['PaddlePaddle/PaddleOCR-VL-1.5'],
+      envKeys: ['SILICONFLOW_API_KEY', 'OPEN_SOURCE_API_KEY'],
+      source: 'open-source',
+    },
+    {
+      id: 'custom-vision',
+      label: '自建 / 兼容端点',
+      baseUrl: '',
+      shape: 'openai-chat',
+      models: [],
+      envKeys: [],
+      source: 'custom',
+    },
+  ],
 };
 
 export const DEFAULT_MODEL_ROUTES: Record<Channel, string> = {
@@ -308,6 +329,7 @@ export const DEFAULT_MODEL_ROUTES: Record<Channel, string> = {
   image: 'Kwai-Kolors/Kolors',
   embedding: 'BAAI/bge-m3',
   speech: 'XingChenAGI/XingChenGSR-V1.0',
+  vision: 'PaddlePaddle/PaddleOCR-VL-1.5',
 };
 
 export const MODEL_ROUTES: ModelRoute[] = (

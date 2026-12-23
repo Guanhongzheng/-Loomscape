@@ -83,5 +83,6 @@ export function defaultRouteInfo() {
     image: defaultRouteFor('image'),
     embedding: defaultRouteFor('embedding'),
     speech: defaultRouteFor('speech'),
+    vision: defaultRouteFor('vision'),
   };
 }

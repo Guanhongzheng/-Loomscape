@@ -454,7 +454,7 @@ describe('embedder tag migration', () => {
           model: 'text-embedding-v3',
         },
       },
-      health: { text: false, image: false, speech: false, embedding: false },
+      health: { text: false, image: false, speech: false, embedding: false, vision: false },
     });
   });
 

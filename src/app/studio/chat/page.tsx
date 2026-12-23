@@ -68,6 +68,9 @@ export default function ChatWorkbench() {
   const endpoints = useEndpoints((state) => state.endpoints);
   const health = useEndpoints((state) => state.health);
   const live = channelReady({ endpoints, health }, 'text');
+  const visionEndpointReady = channelReady({ endpoints, health }, 'vision');
+  const textVisionReady =
+    Boolean(endpoints.text.visionModel?.trim()) || looksVisionCapable(endpoints.text.model);
   // A sealed key reads as empty while the vault is locked. `live` is false in
   // that case too, but the reason is different: the key is there, waiting for
   // the passphrase. Without this flag the page offered a retrieval-only answer
@@ -125,6 +128,14 @@ export default function ChatWorkbench() {
       apiKey: endpoints.text.apiKey,
       model: endpoints.text.model,
       visionModel: endpoints.text.visionModel ?? '',
+      vision: visionEndpointReady
+        ? {
+            baseUrl: endpoints.vision.baseUrl,
+            apiKey: endpoints.vision.apiKey,
+            model: endpoints.vision.model,
+            wire: endpoints.vision.shape,
+          }
+        : undefined,
       wire: endpoints.text.shape,
     }),
     onError: (err) => toast(err.message, 'error'),
@@ -671,8 +682,8 @@ export default function ChatWorkbench() {
             visionReady={
               !localMode &&
               !vaultLocked &&
-              Boolean(endpoints.text.apiKey) &&
-              (Boolean(endpoints.text.visionModel?.trim()) || looksVisionCapable(endpoints.text.model))
+              live &&
+              (visionEndpointReady || textVisionReady)
             }
           />
         </Panel>

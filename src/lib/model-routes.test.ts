@@ -40,11 +40,14 @@ describe('cloud model routes', () => {
     expect(defaultRouteFor('image').preset).toBe('siliconflow-image');
     expect(defaultRouteFor('embedding').preset).toBe('siliconflow-embedding');
     expect(defaultRouteFor('speech').preset).toBe('siliconflow-audio');
+    expect(defaultRouteFor('vision').preset).toBe('siliconflow-vision');
     expect(defaultRouteFor('image').model).toBe('Kwai-Kolors/Kolors');
     expect(defaultRouteFor('embedding').model).toBe('BAAI/bge-m3');
     expect(defaultRouteFor('speech').model).toBe('XingChenAGI/XingChenGSR-V1.0');
+    expect(defaultRouteFor('vision').model).toBe('PaddlePaddle/PaddleOCR-VL-1.5');
     expect(defaultRouteFor('image').envKeys).toContain('OPEN_SOURCE_API_KEY');
     expect(defaultRouteFor('embedding').envKeys).toContain('OPEN_SOURCE_API_KEY');
     expect(defaultRouteFor('speech').envKeys).toContain('OPEN_SOURCE_API_KEY');
+    expect(defaultRouteFor('vision').envKeys).toContain('OPEN_SOURCE_API_KEY');
   });
 });

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { channelReady, needsVaultUnlock } from '@/lib/endpoint-store';
 import { EMPTY_ENDPOINTS, type Endpoint } from '@/lib/providers';
 
-const health = (text = false) => ({ text, image: false, speech: false, embedding: false });
+const health = (text = false) => ({
+  text,
+  image: false,
+  speech: false,
+  embedding: false,
+  vision: false,
+});
 
 const state = (patch: Partial<Endpoint> = {}, serverKey = false) => ({
   endpoints: {
