@@ -74,6 +74,7 @@ export function EnginePanel() {
   const resetModel = useModelRuntime((state) => state.reset);
 
   const endpoints = useEndpoints((state) => state.endpoints);
+  const health = useEndpoints((state) => state.health);
   const storeEndpoint = useEndpoints((state) => state.store);
 
   const [draft, setDraft] = useState<Endpoint>(endpoints.text);
@@ -126,8 +127,9 @@ export function EnginePanel() {
   };
 
   const testCloud = async () => {
-    if (!hasKey(draft)) {
-      toast('先填写服务地址与密钥', 'error');
+    const defaultKey = Boolean(health.providers?.[draft.preset]?.configured);
+    if (!hasKey(draft) && !defaultKey) {
+      toast('先填写服务地址与密钥，或配置服务器默认 Key', 'error');
       return;
     }
     setTesting(true);
@@ -378,7 +380,8 @@ export function EnginePanel() {
   const textReady =
     residents.some((row) => row.modelId === prefs.textModelId) ||
     (textModel ? (cache[textModel.id]?.[dtypeFor(textModel, backend, precision)] ?? false) : false);
-  const cloudReady = hasKey(draft);
+  const defaultKey = health.providers?.[draft.preset];
+  const cloudReady = hasKey(draft) || Boolean(defaultKey?.configured);
   const loadingModel = ALL_LOCAL_MODELS.find((model) => models[model.id]?.state === 'downloading');
   const usedPercent = usage && usage.quota > 0 ? Math.round(usage.ratio * 100) : 0;
   const loadingState = loadingModel ? models[loadingModel.id] : undefined;
@@ -463,6 +466,7 @@ export function EnginePanel() {
               onTest={() => void testCloud()}
               testing={testing}
               ready={cloudReady}
+              defaultKey={defaultKey}
             />
           ) : null}
 

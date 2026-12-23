@@ -9,6 +9,16 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: '云端模型 ID 与端点集中到 model-routes 配置层，迁移端点只需改一处' },
+      { kind: 'new', text: '图像、嵌入、语音外部端点默认使用 SiliconFlow 开源模型与默认开源 Key' },
+      { kind: 'new', text: 'API Key 界面显示服务器默认 Key 状态，并新增 /api/keys 只读状态接口' },
+      { kind: 'fix', text: '保留自定义 Base URL；服务端解析按模型路由与 provider Key 回退' },
+    ],
+  },
+  {
     version: '0.10.1',
     date: '2026-12-23',
     items: [

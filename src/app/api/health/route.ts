@@ -1,15 +1,21 @@
+import { defaultRouteFor } from '@/lib/model-routes';
+import { resolve } from '@/lib/server/upstream';
+import { keyStatusByProvider, routeProviderKey } from '@/lib/server/provider-keys';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Tells the client which channels have server-side credentials configured. */
+/** Tells the client which channels and provider keys have server-side defaults. */
 export async function GET() {
-  const has = (base?: string, key?: string) => Boolean(base?.trim() && key?.trim());
+  const hasChannel = (channel: 'text' | 'image' | 'speech' | 'embedding') =>
+    Boolean(resolve(channel, {})) || Boolean(routeProviderKey(defaultRouteFor(channel)).key);
   return Response.json(
     {
-      text: has(process.env.OPENAI_BASE_URL, process.env.OPENAI_API_KEY),
-      image: has(process.env.IMAGE_BASE_URL, process.env.IMAGE_API_KEY),
-      speech: has(process.env.SPEECH_BASE_URL, process.env.SPEECH_API_KEY),
-      embedding: has(process.env.EMBED_BASE_URL, process.env.EMBED_API_KEY),
+      text: hasChannel('text'),
+      image: hasChannel('image'),
+      speech: hasChannel('speech'),
+      embedding: hasChannel('embedding'),
+      providers: keyStatusByProvider(),
     },
     { headers: { 'cache-control': 'no-store' } },
   );

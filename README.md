@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台：写作、配图、剪辑、配音、分镜和资料检索都在同一个页面完成。作品、聊天、记忆、密钥和端点配置默认写入本机 IndexedDB，模型权重写入 Cache Storage；账号资料与社交数据通过云端账号跨设备同步，访客模式无需登录。换设备不会自动同步本机作品，断网也能继续使用已经缓存的能力。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.10.1`
+- 版本：`0.11.0`
 - 许可证：MIT
 
 ## 目录
@@ -82,6 +82,8 @@ npm run dev
 - 工作台卡片支持指针边缘追光；记忆卡、外部端点配置和 AI 光标模型选择器支持原位展开/收回；共用按钮支持靠近轻微吸附、按压微缩和弹簧回弹；
 - 桌面左侧导航支持折叠、磁吸与“个人中心”入口；个人中心聚合资料、创作统计、编辑资料和我的共享空间；
 - AI 光标浮层显示当前页、模型、上下文目标、最近任务和色卡，支持点击、填写与选择页面控件；模型列表提供“使用 API”按钮，未配置时置灰；
+- 云端模型 ID 与端点统一记录在 `src/lib/model-routes.ts`；图像、嵌入、语音外部端点默认使用开源路线 `FLUX.1-schnell` / `BGE-M3` / `SenseVoiceSmall`，可用 `OPEN_SOURCE_API_KEY` 提供默认 Key；
+- 设置页 API Key 字段会显示服务器默认 Key 是否可用；`/api/keys` 只返回 provider 与路由状态，不返回密钥，`/api/health` 同时携带 provider 状态；
 - 设置 → 关于提供原位展开的更新日志；
 - 创作分享、对话分享与时间线刷新都放在内容框架内；时间线筛选支持磁吸；
 - 桌面左侧导航、设置分区导航和移动端底栏共用滑动选中指示；
@@ -106,28 +108,24 @@ cp .env.example .env.local
 然后填入需要的变量。**不要把 `.env.local` 提交到仓库；`.env` 中只能放公开的 `NEXT_PUBLIC_` 配置。**
 
 ```dotenv
-OPENAI_BASE_URL=https://api.openai.com/v1
+# 外部端点默认开源路线，共用一个 SiliconFlow Key
+OPEN_SOURCE_API_KEY=
+SILICONFLOW_API_KEY=
+
+# 可选：其他 provider 的 Key
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-4o-mini
-
-DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
 DEEPSEEK_API_KEY=
-DEEPSEEK_MODEL=deepseek-chat
-
-IMAGE_BASE_URL=https://api.openai.com/v1
-IMAGE_API_KEY=
-IMAGE_MODEL=gpt-image-1
-
-EMBED_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-EMBED_API_KEY=
-EMBED_MODEL=text-embedding-v3
-
-SPEECH_BASE_URL=https://api.openai.com/v1
-SPEECH_API_KEY=
-SPEECH_MODEL=whisper-1
+ANTHROPIC_API_KEY=
+GOOGLE_API_KEY=
+ZHIPU_API_KEY=
+GROQ_API_KEY=
 ```
 
-`.env.local` 中的凭据是**同一部署下所有访问者共享的默认值**。用户在 `/studio/settings` 里填写的端点与密钥写入自己的浏览器 IndexedDB，请求时随请求体转发，服务端不落盘；浏览器内的配置优先于环境变量。
+模型 ID 与端点集中在 `src/lib/model-routes.ts`。外部端点默认为 SiliconFlow 的 `black-forest-labs/FLUX.1-schnell`（图像）、`BAAI/bge-m3`（嵌入）、`FunAudioLLM/SenseVoiceSmall`（语音）；`OPEN_SOURCE_API_KEY` 统一提供默认 Key，provider 专属变量优先。要迁移某个模型的端点，只需改配置表里对应的 provider 条目（或通过 provider 专属 Key/旧通道环境变量覆盖），不必全站搜索模型 ID。`/api/keys` 返回 provider、默认路由与 Key 配置状态（不返回密钥）。
+
+`.env.local` 中的凭据是**同一部署下所有访问者共享的默认值**。用户在 `/studio/settings` 里填写的端点与密钥写入自己的浏览器 IndexedDB，请求时随请求体转发，服务端不落盘；浏览器内的配置优先于环境变量。浏览器 Key 留空时，若对应 provider 的服务器默认 Key 已配置，会自动由服务端代用，设置页会显示“默认开源 Key”状态。
+
+旧版的 `OPENAI_BASE_URL` / `IMAGE_BASE_URL` / `EMBED_BASE_URL` / `SPEECH_BASE_URL` 仍可作为通道级覆盖；不设置时使用上面的模型路由默认值。
 
 ### 云端账号与社交（Supabase）
 
@@ -180,6 +178,7 @@ npm start
 ├─ 检索      src/lib/memory.ts + src/lib/rag.ts（分块、嵌入、召回、引用）
 └─ 请求      /api/* 同构路由，只做鉴权转发、协议适配与服务端默认凭据
              ├─ chat / embed / image / transcribe / probe / health
+             ├─ keys      provider 与默认路由状态（只读，不返回密钥）
              ├─ social/ai  群聊 @AI 的单次生成接口
              ├─ mcp      本项目 MCP Server 与工具
              └─ cursor/plan  AI 光标规划接口
@@ -216,8 +215,8 @@ npm start
 进入 `/studio/settings` → 端点与模型：
 
 1. 选择文本、图像、语音或嵌入通道；
-2. 选择服务商预设或填自建 OpenAI 兼容端点；
-3. 填写 Base URL、模型名和 API Key；
+2. 选择服务商预设或填自建 OpenAI 兼容端点；图像、语音、嵌入默认已选好开源 SiliconFlow 预设；
+3. 填写 Base URL、模型名和 API Key；如果服务器配置了默认开源 Key，浏览器 Key 可以留空；
 4. 保存并使用。
 
 示例端点：
@@ -228,7 +227,7 @@ npm start
 - 语音转写兼容 Whisper；
 - 嵌入兼容 `POST /embeddings`。
 
-文本通道可以点「测试连接」。图像、语音、嵌入端点建议在各自工作台做一次实际请求验证，因为它们的探活方式不同。
+文本通道可以点「测试连接」。图像、语音、嵌入端点建议在各自工作台做一次实际请求验证，因为它们的探活方式不同。视频工作台目前只做本机素材剪辑与导出，不调用外部视频模型；外部端点面板覆盖嵌入、图像与语音三个通道。
 
 ### 3. 加载本地模型
 

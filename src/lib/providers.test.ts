@@ -43,8 +43,25 @@ describe('cosine', () => {
 describe('provider presets', () => {
   const ids = PRESETS.text.map((preset) => preset.id);
 
-  it('offers the five cloud vendors plus a custom slot', () => {
-    expect(ids).toEqual(['openai', 'anthropic', 'google', 'zhipu', 'deepseek', 'custom']);
+  it('offers the cloud vendors, open-source SiliconFlow, and a custom slot', () => {
+    expect(ids).toEqual([
+      'openai',
+      'anthropic',
+      'google',
+      'zhipu',
+      'deepseek',
+      'siliconflow',
+      'custom',
+    ]);
+  });
+
+  it('uses open-source defaults for auxiliary endpoints', () => {
+    expect(EMPTY_ENDPOINTS.image.preset).toBe('siliconflow-image');
+    expect(EMPTY_ENDPOINTS.image.model).toBe('black-forest-labs/FLUX.1-schnell');
+    expect(EMPTY_ENDPOINTS.embedding.preset).toBe('siliconflow-embedding');
+    expect(EMPTY_ENDPOINTS.embedding.model).toBe('BAAI/bge-m3');
+    expect(EMPTY_ENDPOINTS.speech.preset).toBe('siliconflow-audio');
+    expect(EMPTY_ENDPOINTS.speech.model).toBe('FunAudioLLM/SenseVoiceSmall');
   });
 
   it('assigns a wire shape that matches the vendor protocol', () => {

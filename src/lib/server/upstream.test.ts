@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertPublicUrl, originAllowed } from '@/lib/server/upstream';
+import { assertPublicUrl, originAllowed, resolve } from '@/lib/server/upstream';
 
 const request = (headers: Record<string, string>) =>
   ({
@@ -10,6 +10,11 @@ const request = (headers: Record<string, string>) =>
 afterEach(() => {
   delete process.env.ALLOW_ORIGINLESS;
   delete process.env.ALLOWED_ORIGINS;
+  delete process.env.OPEN_SOURCE_API_KEY;
+  delete process.env.SILICONFLOW_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_BASE_URL;
+  delete process.env.OPENAI_MODEL;
 });
 
 describe('originAllowed', () => {
@@ -35,6 +40,37 @@ describe('originAllowed', () => {
     process.env.ALLOWED_ORIGINS = 'https://a.example, https://b.example';
     expect(originAllowed(request({ origin: 'https://b.example' }))).toBe(true);
     expect(originAllowed(request({ origin: 'http://localhost:3000' }))).toBe(false);
+  });
+});
+
+describe('model route resolution', () => {
+  it('resolves the open-source default route from the shared key', () => {
+    process.env.OPEN_SOURCE_API_KEY = 'sk-open-source-test';
+    const image = resolve('image', {});
+    expect(image).toMatchObject({
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      model: 'black-forest-labs/FLUX.1-schnell',
+      source: 'env',
+    });
+    expect(image?.apiKey).toBe('sk-open-source-test');
+  });
+
+  it('keeps explicit browser connection details ahead of the route', () => {
+    delete process.env.OPENAI_API_KEY;
+    const text = resolve('text', {
+      baseUrl: 'https://proxy.example/v1',
+      apiKey: 'sk-client-test',
+      model: 'custom-model',
+    });
+    expect(text).toMatchObject({
+      baseUrl: 'https://proxy.example/v1',
+      model: 'custom-model',
+      source: 'client',
+    });
+  });
+
+  it('returns null when neither the route nor an override has a key', () => {
+    expect(resolve('text', {})).toBeNull();
   });
 });
 

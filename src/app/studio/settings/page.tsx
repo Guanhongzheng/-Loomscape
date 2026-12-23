@@ -60,7 +60,7 @@ import { useAuth } from '@/lib/auth';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { PRESETS, hasKey, presetFor, type Channel, type Endpoint } from '@/lib/providers';
 import { requestEmbeddingChange } from '@/lib/embedding-gate';
-import { probeEndpoint } from '@/lib/api';
+import { probeEndpoint, type ProviderKeyStatus } from '@/lib/api';
 import {
   MEMORY_DEPTH_POLICY,
   backfillDocumentCards,
@@ -482,7 +482,8 @@ export default function SettingsPage() {
       const draft = drafts[channel];
       if (channel === 'embedding') {
         // A different embedder strands the stored vectors; ask before it bites.
-        const nextTag = hasKey(draft) ? `api:${draft.model}` : 'hash';
+        const serverKey = Boolean(health.providers?.[draft.preset]?.configured);
+        const nextTag = hasKey(draft) || serverKey ? `api:${draft.model}` : 'hash';
         await requestEmbeddingChange(`${draft.label} · ${draft.model}`, nextTag, async () => {
           await store(draft);
           toast('嵌入端点已保存', 'success');
@@ -498,8 +499,9 @@ export default function SettingsPage() {
 
   const test = async (channel: Channel) => {
     const endpoint = drafts[channel];
-    if (!hasKey(endpoint)) {
-      toast('先填写服务地址与密钥', 'error');
+    const serverKey = Boolean(health.providers?.[endpoint.preset]?.configured);
+    if (!hasKey(endpoint) && !serverKey) {
+      toast('先填写服务地址与密钥，或配置服务器默认 Key', 'error');
       return;
     }
     if (channel !== 'text') {
@@ -706,7 +708,9 @@ export default function SettingsPage() {
             {CHANNELS.map((channel) => {
               const draft = drafts[channel.id];
               const preset = PRESETS[channel.id].find((item) => item.id === draft.preset);
-              const ready = channelReady({ endpoints, health }, channel.id);
+              const defaultKey = health.providers?.[draft.preset];
+              const serverReady = Boolean(defaultKey?.configured);
+              const ready = channelReady({ endpoints, health }, channel.id) || serverReady;
               const clientReady = hasKey(draft);
               const open = openChannel === channel.id;
 
@@ -791,6 +795,7 @@ export default function SettingsPage() {
                         <SecretInput
                           value={draft.apiKey}
                           onChange={(value) => update(channel.id, { apiKey: value })}
+                          defaultKey={defaultKey}
                         />
                       </div>
 
@@ -808,7 +813,7 @@ export default function SettingsPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => test(channel.id)}
-                          disabled={testing === channel.id || !clientReady}
+                          disabled={testing === channel.id || !ready}
                         >
                           {testing === channel.id ? (
                             <Loader2 size={12} className="animate-spin" />
@@ -824,7 +829,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="mt-4 text-meta leading-relaxed text-muted/70">
-            密钥只写进本机 IndexedDB。请求经 /api/chat 转发时只存在于内存，不落盘、不写日志。
+            浏览器填写的 Key 只存在本机 IndexedDB；留空时由服务器默认 Key 代发。请求经 /api/chat 转发时密钥只存在于内存，不落盘、不写日志。
             每次转发都会校验目标地址，内网与回环地址会被拒绝。
           </p>
         </Panel>
@@ -1429,17 +1434,33 @@ function SettingsGroup({
   );
 }
 
-function SecretInput({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+function SecretInput({
+  value,
+  onChange,
+  defaultKey,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  defaultKey?: ProviderKeyStatus;
+}) {
   const [visible, setVisible] = useState(false);
+  const configured = Boolean(defaultKey?.configured);
   return (
     <div>
-      <label className="mb-1.5 block text-meta text-muted">API Key</label>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label className="block text-meta text-muted">API Key</label>
+        {configured ? (
+          <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/8 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))]">
+            {defaultKey?.openSource ? '默认开源 Key' : '服务器默认 Key'}
+          </span>
+        ) : null}
+      </div>
       <div className="relative">
         <Input
           type={visible ? 'text' : 'password'}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="sk-..."
+          placeholder={configured ? '留空使用服务器默认 Key' : 'sk-...'}
           className="h-9 pr-9 font-mono text-meta"
           spellCheck={false}
           autoComplete="off"
@@ -1453,6 +1474,13 @@ function SecretInput({ value, onChange }: { value: string; onChange: (next: stri
           {visible ? <EyeOff size={13} /> : <Eye size={13} />}
         </button>
       </div>
+      {defaultKey?.env.length ? (
+        <p className="mt-1 text-micro leading-relaxed text-muted/65">
+          {configured
+            ? `服务器已提供默认 Key（${defaultKey.source}）；留空即可使用。`
+            : `服务器未配置默认 Key；可设置 ${defaultKey.env.join(' 或 ')}。`}
+        </p>
+      ) : null}
     </div>
   );
 }

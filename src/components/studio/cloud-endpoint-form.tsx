@@ -4,6 +4,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
 import { PRESETS, type Endpoint } from '@/lib/providers';
+import type { ProviderKeyStatus } from '@/lib/api';
 
 const fieldLabel = 'mb-1.5 block text-meta text-muted';
 
@@ -19,6 +20,7 @@ export function CloudEndpointForm({
   onTest,
   testing,
   ready,
+  defaultKey,
 }: {
   draft: Endpoint;
   onChange: (next: Endpoint) => void;
@@ -26,6 +28,7 @@ export function CloudEndpointForm({
   onTest: () => void;
   testing: boolean;
   ready: boolean;
+  defaultKey?: ProviderKeyStatus;
 }) {
   const preset = PRESETS.text.find((item) => item.id === draft.preset);
 
@@ -96,16 +99,36 @@ export function CloudEndpointForm({
         </div>
 
         <div>
-          <label className={fieldLabel}>API Key</label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label className="block text-meta text-muted">API Key</label>
+            {defaultKey?.configured ? (
+              <span className="rounded-full border border-[rgb(var(--accent))]/30 bg-[rgb(var(--accent))]/8 px-1.5 py-0.5 text-micro text-[rgb(var(--accent))]">
+                {defaultKey?.openSource ? '默认开源 Key' : '服务器默认 Key'}
+              </span>
+            ) : null}
+          </div>
           <Input
             type="password"
             value={draft.apiKey}
             onChange={(event) => patch({ apiKey: event.target.value })}
-            placeholder={draft.shape === 'anthropic-chat' ? 'sk-ant-...' : 'sk-...'}
+            placeholder={
+              defaultKey?.configured
+                ? '留空使用服务器默认 Key'
+                : draft.shape === 'anthropic-chat'
+                  ? 'sk-ant-...'
+                  : 'sk-...'
+            }
             className="h-9 font-mono text-small"
             spellCheck={false}
             autoComplete="off"
           />
+          {defaultKey?.env.length ? (
+            <p className="mt-1 text-micro leading-relaxed text-muted/65">
+              {defaultKey.configured
+                ? `服务器已提供默认 Key（${defaultKey.source}）；留空即可使用。`
+                : `服务器未配置默认 Key；可设置 ${defaultKey.env.join(' 或 ')}。`}
+            </p>
+          ) : null}
         </div>
 
         <div>
@@ -130,7 +153,7 @@ export function CloudEndpointForm({
           测试连接
         </Button>
         <span className="text-meta text-muted/70">
-          密钥只写进本机 IndexedDB，请求经 /api/chat 转发，不落盘。
+          浏览器 Key 只写进本机 IndexedDB；留空时由服务器默认 Key 代发，服务端不落盘。
         </span>
       </div>
     </div>

@@ -107,7 +107,22 @@ export async function probeEndpoint(endpoint: Endpoint): Promise<string> {
   return data.text ?? '';
 }
 
-export type Health = { text: boolean; image: boolean; speech: boolean; embedding: boolean };
+export type ProviderKeyStatus = {
+  id: string;
+  label: string;
+  configured: boolean;
+  source: string | null;
+  env: string[];
+  openSource: boolean;
+};
+
+export type Health = {
+  text: boolean;
+  image: boolean;
+  speech: boolean;
+  embedding: boolean;
+  providers?: Record<string, ProviderKeyStatus>;
+};
 
 export async function readHealth(): Promise<Health> {
   try {

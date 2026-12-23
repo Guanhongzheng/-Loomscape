@@ -1,4 +1,6 @@
 import type { NextRequest } from 'next/server';
+import { defaultRouteFor, findModelRoute } from '@/lib/model-routes';
+import { routeProviderKey } from './provider-keys';
 
 /**
  * Hosts that point back into a private network. Each pattern is anchored on
@@ -73,17 +75,29 @@ export function resolve(
   const envBase = process.env[`${prefix}_BASE_URL`] ?? '';
   const envKey = process.env[`${prefix}_API_KEY`] ?? '';
   const envModel = process.env[`${prefix}_MODEL`] ?? '';
+  const bodyBase = body.baseUrl?.trim() ?? '';
+  const bodyKey = body.apiKey?.trim() ?? '';
+  const requestedModel = body.model?.trim() ?? '';
+  const route = requestedModel
+    ? findModelRoute(channel, requestedModel)
+    : defaultRouteFor(channel);
+  const routeBase = route?.baseUrl ?? '';
 
-  const baseUrl = body.baseUrl?.trim() || envBase;
-  const apiKey = body.apiKey?.trim() || envKey;
-  const model = body.model?.trim() || envModel;
+  const baseUrl = bodyBase || envBase || routeBase;
+  let apiKey = bodyKey;
+  if (!apiKey && route && baseUrl === routeBase) {
+    apiKey = routeProviderKey(route).key || envKey;
+  } else if (!apiKey) {
+    apiKey = envKey;
+  }
+  const model = requestedModel || envModel || route?.model || '';
 
   if (!baseUrl || !apiKey || !model) return null;
   return {
     baseUrl: trimBase(baseUrl),
     apiKey,
     model,
-    source: body.apiKey?.trim() ? 'client' : 'env',
+    source: bodyKey ? 'client' : 'env',
   };
 }
 
