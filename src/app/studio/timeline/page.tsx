@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ButtonHTMLAttributes } from 'react';
 import {
   ArrowRight,
   AudioLines,
@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { SpotlightRing } from '@/components/ui/spotlight';
+import { useMagneticMotion } from '@/components/ui/magnetic';
 import { AssetImage } from '@/components/asset-image';
 import { toast } from '@/components/ui/toast';
 import { describeError } from '@/lib/errors';
@@ -64,6 +65,11 @@ const FILTERS: Array<{ value: TimelineFilter; label: string }> = [
   { value: 'chat', label: '对话' },
   { value: 'asset', label: '素材' },
 ];
+
+function MagneticFilterButton(props: ButtonHTMLAttributes<HTMLButtonElement>) {
+  const magnetic = useMagneticMotion<HTMLButtonElement>();
+  return <button {...props} {...magnetic} />;
+}
 
 function itemIcon(item: TimelineItem) {
   if (item.source === 'project') return PROJECT_ICONS[item.kind as ProjectKind] ?? FileText;
@@ -139,21 +145,12 @@ export default function TimelinePage() {
 
   return (
     <div data-timeline="" data-timeline-ready={loading ? undefined : 'true'}>
-      <WorkbenchHeader
-        index="05"
-        title="时间线"
-        actions={
-          <Button variant="soft" size="sm" onClick={() => void load()} disabled={loading || !user}>
-            <RefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
-            刷新
-          </Button>
-        }
-      />
+      <WorkbenchHeader index="05" title="时间线" />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map((item) => (
-            <button
+            <MagneticFilterButton
               key={item.value}
               type="button"
               onClick={() => setFilter(item.value)}
@@ -166,13 +163,19 @@ export default function TimelinePage() {
               )}
             >
               {item.label} {counts[item.value]}
-            </button>
+            </MagneticFilterButton>
           ))}
         </div>
-        <span className="flex items-center gap-1.5 text-meta text-muted/60">
-          <History size={12} />
-          本机记录 · {visible.length} 条
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1.5 text-meta text-muted/60">
+            <History size={12} />
+            本机记录 · {visible.length} 条
+          </span>
+          <Button variant="soft" size="sm" onClick={() => void load()} disabled={loading || !user}>
+            <RefreshCw size={12} className={loading ? 'animate-spin' : undefined} />
+            刷新
+          </Button>
+        </div>
       </div>
 
       {loading ? (

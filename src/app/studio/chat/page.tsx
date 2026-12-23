@@ -586,21 +586,7 @@ export default function ChatWorkbench() {
 
   return (
     <div className="chat-page xl:flex xl:h-full xl:min-h-0 xl:flex-col">
-      <WorkbenchHeader
-        index="02"
-        title="对话"
-        actions={
-          <Button
-            variant="soft"
-            size="sm"
-            disabled={turns.length === 0}
-            onClick={() => setShareOpen(true)}
-          >
-            <Share2 size={13} />
-            分享给好友
-          </Button>
-        }
-      />
+      <WorkbenchHeader index="02" title="对话" />
 
       <div className="grid min-h-0 grid-cols-1 gap-5 xl:flex-1 xl:min-h-0 xl:grid-cols-[240px_minmax(0,1fr)_270px]">
         <div className="order-2 flex min-h-0 flex-col xl:order-1 xl:h-full">
@@ -628,24 +614,35 @@ export default function ChatWorkbench() {
           title="当前对话"
           hint={`${turns.filter((turn) => turn.role === 'assistant').length} 轮`}
           action={
-            turns.length ? (
-              <button
-                type="button"
-                onClick={() => {
-                  void confirmDialog({
-                    title: '清空对话',
-                    description: '清空当前对话并删除已保存的记录？此操作不可撤销。',
-                    confirmLabel: '清空',
-                    danger: true,
-                  }).then((ok) => {
-                    if (ok) reset();
-                  });
-                }}
-                className="text-meta text-muted transition-colors hover:text-ink"
+            <div className="flex items-center gap-3">
+              {turns.length ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void confirmDialog({
+                      title: '清空对话',
+                      description: '清空当前对话并删除已保存的记录？此操作不可撤销。',
+                      confirmLabel: '清空',
+                      danger: true,
+                    }).then((ok) => {
+                      if (ok) reset();
+                    });
+                  }}
+                  className="text-meta text-muted transition-colors hover:text-ink"
+                >
+                  清空对话
+                </button>
+              ) : null}
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={turns.length === 0}
+                onClick={() => setShareOpen(true)}
               >
-                清空对话
-              </button>
-            ) : null
+                <Share2 size={12} />
+                分享给好友
+              </Button>
+            </div>
           }
         >
           <Transcript

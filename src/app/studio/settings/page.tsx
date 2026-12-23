@@ -1,15 +1,28 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LayoutGroup } from 'framer-motion';
 import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from 'react';
+import { LayoutGroup, motion } from 'framer-motion';
+import {
+  Activity,
+  Brain,
+  CalendarClock,
   Check,
+  Database,
   ChevronDown,
   Cpu,
   Download,
   Eye,
+  HardDrive,
+  Plug,
   EyeOff,
   Gauge,
+  History,
   Info,
   KeyRound,
   Loader2,
@@ -17,6 +30,7 @@ import {
   Pencil,
   Pin,
   ShieldCheck,
+  ShieldOff,
   Trash2,
   TriangleAlert,
   Upload,
@@ -25,6 +39,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
+import { useMagneticMotion } from '@/components/ui/magnetic';
 import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { SpotlightRing } from '@/components/ui/spotlight';
@@ -71,6 +86,7 @@ import {
   type BackupSummary,
 } from '@/lib/backup';
 import { describeError } from '@/lib/errors';
+import { CHANGELOG, latestChangelogVersion } from '@/lib/changelog';
 import { formatBytes } from '@/lib/engines';
 import { relativeTime } from '@/lib/projects';
 import { cn } from '@/lib/cn';
@@ -175,6 +191,62 @@ const SETTINGS_SECTION_IDS = SETTINGS_GROUPS.flatMap((group) =>
   group.items.map((item) => item.id),
 );
 
+const SETTING_ITEM_ICONS: Record<string, LucideIcon> = {
+  appearance: Palette,
+  'local-mode': ShieldOff,
+  engine: Cpu,
+  models: HardDrive,
+  endpoints: Plug,
+  scheduling: CalendarClock,
+  vault: KeyRound,
+  memory: Brain,
+  data: Database,
+  performance: Gauge,
+  network: Activity,
+  install: Download,
+  about: Info,
+};
+
+const SETTING_ITEM_LABELS = Object.fromEntries(
+  SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => [item.id, item.label])),
+);
+
+function SettingsNavButton({
+  active,
+  icon: Icon,
+  children,
+  ...props
+}: {
+  active: boolean;
+  icon: LucideIcon;
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  const magnetic = useMagneticMotion<HTMLButtonElement>();
+  return (
+    <button
+      type="button"
+      {...props}
+      {...magnetic}
+      className={cn(
+        'group relative flex w-full items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 text-left text-small transition-colors',
+        active
+          ? 'font-medium text-[rgb(var(--surface))]'
+          : 'text-muted hover:bg-[rgb(var(--sunken))]/55 hover:text-ink',
+      )}
+    >
+      {active ? <NavActivePill layoutId="settings-nav-active" /> : null}
+      <Icon
+        size={13}
+        strokeWidth={1.7}
+        className={cn(
+          'relative z-10 shrink-0 transition-transform duration-300 ease-weave group-hover:-translate-y-0.5 group-hover:scale-110',
+          active ? 'text-[rgb(var(--surface))]' : 'text-muted/70 group-hover:text-[rgb(var(--copper))]',
+        )}
+      />
+      <span className="relative z-10 truncate">{children}</span>
+    </button>
+  );
+}
+
 export default function SettingsPage() {
   const { user, logout } = useAuth();
   const endpoints = useEndpoints((state) => state.endpoints);
@@ -207,7 +279,10 @@ export default function SettingsPage() {
   // Collapsed by default: three four-field forms on one screen was the main
   // reason this page read as a wall of inputs.
   const [openChannel, setOpenChannel] = useState<Channel | null>(null);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [activeSetting, setActiveSetting] = useState(SETTINGS_SECTION_IDS[0] ?? 'appearance');
+  const suppressSpy = useRef(false);
+  const jumpTimer = useRef(0);
 
   useEffect(() => {
     setDrafts(endpoints);
@@ -236,6 +311,24 @@ export default function SettingsPage() {
 
     const update = () => {
       const threshold = scroller.getBoundingClientRect().top + 128;
+      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const atBottom = scroller.scrollTop >= maxScroll - 2;
+
+      // A click sets the destination immediately. Let the smooth scroll finish
+      // without the spy walking the highlight through every panel in between.
+      if (suppressSpy.current) return;
+
+      // The final panels cannot always reach the top of the scrollport. When
+      // the page bottoms out, report the last panel instead of leaving the
+      // highlight stuck on whichever earlier panel happened to pass 128px.
+      if (atBottom) {
+        const last = SETTINGS_SECTION_IDS[SETTINGS_SECTION_IDS.length - 1];
+        if (last) {
+          setActiveSetting((previous) => (previous === last ? previous : last));
+          return;
+        }
+      }
+
       let current = SETTINGS_SECTION_IDS[0] ?? 'appearance';
       for (const id of SETTINGS_SECTION_IDS) {
         const section = document.getElementById(id);
@@ -249,13 +342,19 @@ export default function SettingsPage() {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(update);
     };
+    const onScrollEnd = () => {
+      suppressSpy.current = false;
+    };
 
     update();
     scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('scrollend', onScrollEnd);
     window.addEventListener('resize', onScroll);
     return () => {
       window.cancelAnimationFrame(frame);
+      window.clearTimeout(jumpTimer.current);
       scroller.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('scrollend', onScrollEnd);
       window.removeEventListener('resize', onScroll);
     };
   }, []);
@@ -479,9 +578,19 @@ export default function SettingsPage() {
 
   /** The workbench scrolls inside <main>, not the document. */
   const jump = (id: string) => {
+    // The last panels cannot always reach the top of the scrollport; keep the
+    // clicked destination authoritative while its smooth scroll settles.
+    suppressSpy.current = true;
+    window.clearTimeout(jumpTimer.current);
+    jumpTimer.current = window.setTimeout(() => {
+      suppressSpy.current = false;
+    }, 1800);
     setActiveSetting(id);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  const activeIndex = Math.max(0, SETTINGS_SECTION_IDS.indexOf(activeSetting));
+  const activeLabel = SETTING_ITEM_LABELS[activeSetting] ?? '';
 
   return (
     <div>
@@ -498,7 +607,26 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="设置分区" className="hidden xl:block xl:h-full">
-          <div className="sticky top-4 flex flex-col gap-5 rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+          <div className="sticky top-4 flex flex-col gap-4 rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+            <div className="border-b border-[rgb(var(--line))]/55 px-2 pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-micro uppercase tracking-[0.18em] text-muted/55">
+                  设置目录
+                </span>
+                <span className="font-mono text-micro text-muted/60">
+                  {String(activeIndex + 1).padStart(2, '0')} / {String(SETTINGS_SECTION_IDS.length).padStart(2, '0')}
+                </span>
+              </div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-[rgb(var(--sunken))]/70">
+                <motion.div
+                  className="h-full origin-left rounded-full bg-[rgb(var(--accent))]"
+                  animate={{ scaleX: (activeIndex + 1) / SETTINGS_SECTION_IDS.length }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 32 }}
+                />
+              </div>
+              <p className="mt-2 truncate text-meta text-muted/65">当前：{activeLabel}</p>
+            </div>
+
             <LayoutGroup id="settings-nav">
             {SETTINGS_GROUPS.map((group) => {
               const Icon = group.icon;
@@ -513,25 +641,20 @@ export default function SettingsPage() {
                     {group.title}
                   </p>
                   <div className="space-y-0.5">
-                    {group.items.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => jump(item.id)}
-                        aria-current={activeSetting === item.id ? 'location' : undefined}
-                        className={cn(
-                          'relative flex w-full items-center overflow-hidden rounded-control px-2.5 py-2 text-left text-small transition-colors',
-                          activeSetting === item.id
-                            ? 'font-medium text-[rgb(var(--surface))]'
-                            : 'text-muted hover:bg-[rgb(var(--sunken))]/55 hover:text-ink',
-                        )}
-                      >
-                        {activeSetting === item.id ? (
-                          <NavActivePill layoutId="settings-nav-active" />
-                        ) : null}
-                        <span className="relative z-10">{item.label}</span>
-                      </button>
-                    ))}
+                    {group.items.map((item) => {
+                      const ItemIcon = SETTING_ITEM_ICONS[item.id] ?? Icon;
+                      return (
+                        <SettingsNavButton
+                          key={item.id}
+                          active={activeSetting === item.id}
+                          icon={ItemIcon}
+                          onClick={() => jump(item.id)}
+                          aria-current={activeSetting === item.id ? 'location' : undefined}
+                        >
+                          {item.label}
+                        </SettingsNavButton>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -1053,15 +1176,67 @@ export default function SettingsPage() {
           hint={`v${process.env.NEXT_PUBLIC_APP_VERSION ?? '0.3'} · 本地优先`}
           className="scroll-mt-6"
         >
-          <div className="grid grid-cols-1 gap-4 text-meta leading-relaxed text-muted md:grid-cols-2">
-            <p>
-              <span className="text-ink/85">已有</span>：文本流式起草、图像生成与程序化兜底、
-              录音转写、时间线裁切、分镜编排、云端账号、社交同步、记忆检索、本机时间线、
-              版本历史、备份导入与纯本机模式。
-            </p>
-            <p>
-              <span className="text-ink/85">尚未</span>：作品、文件与密钥的跨设备同步，服务端成片渲染与公开协作房间。
-            </p>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              aria-expanded={changelogOpen}
+              aria-controls="settings-changelog"
+              onClick={() => setChangelogOpen((open) => !open)}
+              className="flex w-full items-center gap-3 rounded-control border border-white/55 bg-white/30 px-4 py-3 text-left text-ink transition-colors hover:bg-white/45"
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-[rgb(var(--copper))]">
+                <History size={14} strokeWidth={1.7} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-small font-medium">更新日志</span>
+                <span className="mt-0.5 block text-meta text-muted/70">
+                  v{latestChangelogVersion()} · 最近更新
+                </span>
+              </span>
+              <ChevronDown
+                size={14}
+                className={cn(
+                  'shrink-0 text-muted transition-transform duration-300 ease-weave',
+                  changelogOpen && 'rotate-180',
+                )}
+              />
+            </button>
+            <InPlaceExpand open={changelogOpen} id="settings-changelog">
+              <ol className="space-y-2.5 pt-1">
+                {CHANGELOG.map((entry) => (
+                  <li
+                    key={entry.version}
+                    className="rounded-control border border-white/45 bg-white/20 p-3.5"
+                  >
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-mono text-small font-medium text-ink">
+                        v{entry.version}
+                      </span>
+                      <span className="text-meta text-muted/60">{entry.date}</span>
+                    </div>
+                    <ul className="mt-2 space-y-1.5">
+                      {entry.items.map((item) => (
+                        <li key={item.text} className="flex gap-2 text-meta leading-relaxed text-muted">
+                          <span
+                            className={cn(
+                              'mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-micro leading-none',
+                              item.kind === 'new'
+                                ? 'bg-[rgb(var(--accent))]/12 text-[rgb(var(--accent))]'
+                                : item.kind === 'fix'
+                                  ? 'bg-[#b4453a]/10 text-[#a24a3f]'
+                                  : 'bg-[rgb(var(--sunken))] text-muted',
+                            )}
+                          >
+                            {item.kind === 'new' ? '新增' : item.kind === 'fix' ? '修复' : '重构'}
+                          </span>
+                          <span>{item.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            </InPlaceExpand>
           </div>
         </Panel>
         </SettingsGroup>

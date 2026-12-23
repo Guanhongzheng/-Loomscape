@@ -107,24 +107,16 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <WorkbenchHeader
-        index="01"
-        title="创作"
-        actions={
-          <Button variant="soft" size="sm" disabled={shareBusy} onClick={() => void shareLatest()}>
-            <Share2 size={13} />
-            分享最近作品
-          </Button>
-        }
-      />
+      <WorkbenchHeader index="01" title="创作" />
 
-      {/* One row on phones too: wrapping pushed 故事 onto a line of its own. */}
-      <div
-        role="tablist"
-        aria-label="创作工具"
-        className="no-scrollbar mb-5 flex shrink-0 gap-1.5 overflow-x-auto"
-      >
-        {TABS.map((row) => {
+      <div className="mb-5 flex shrink-0 flex-wrap items-center gap-2">
+        {/* One row on phones too: wrapping pushed 故事 onto a line of its own. */}
+        <div
+          role="tablist"
+          aria-label="创作工具"
+          className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
+        >
+          {TABS.map((row) => {
           const Icon = row.icon;
           const on = row.id === tab;
           return (
@@ -152,6 +144,17 @@ export function CreateWorkspace({ initialTab = 'text' }: { initialTab?: CreateTa
             </MagneticTab>
           );
         })}
+        </div>
+        <Button
+          variant="soft"
+          size="sm"
+          className="shrink-0"
+          disabled={shareBusy}
+          onClick={() => void shareLatest()}
+        >
+          <Share2 size={13} />
+          分享最近作品
+        </Button>
       </div>
 
       <div key={tab} className="min-h-0 flex-1 overflow-y-auto pr-1">

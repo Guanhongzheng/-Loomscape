@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ComponentProps } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   Loader2,
@@ -11,7 +11,6 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   UserRound,
 } from 'lucide-react';
 import { profileDisplayName, useAuth } from '@/lib/auth';
@@ -29,7 +28,7 @@ import { Wordmark } from '@/components/brand';
 import { DOCK, MOBILE_NAV, RAIL_GROUPS, SYSTEM_NAV } from '@/lib/workbenches';
 import { unreadTotal, useUnread } from '@/lib/unread';
 import { AuthDialog } from '@/components/intro/auth-dialog';
-import { ProfileDialog, SidebarProfile } from './profile';
+import { SidebarProfile } from './profile';
 import { Button } from '@/components/ui/button';
 import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { Dialog } from '@/components/ui/dialog';
@@ -63,11 +62,11 @@ export function StudioShell({
   onHome?: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { user, ready, hydrate, logout, enterAsGuest } = useAuth();
   const load = useEndpoints((state) => state.load);
   const [authOpen, setAuthOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const pageTitle = useStudioTitle((state) => state.title);
@@ -163,7 +162,9 @@ export function StudioShell({
     pathname.startsWith('/studio/social/friend/') ||
     pathname === '/studio/shared' ||
     pathname === '/studio/settings' ||
-    pathname.startsWith('/studio/settings/');
+    pathname.startsWith('/studio/settings/') ||
+    pathname === '/studio/profile' ||
+    pathname.startsWith('/studio/profile/');
   const fillViewport = pathname === '/studio/chat';
   const viewportLocked = fixedViewport && !gated;
   const progress = active ? Math.round((models[active.id]?.progress ?? 0) * 100) : 0;
@@ -248,28 +249,13 @@ export function StudioShell({
           <SidebarProfile
             compact={railCollapsed}
             user={user}
-            onEdit={() => setProfileOpen(true)}
+            onProfile={() => router.push('/studio/profile')}
             onLogin={() => setAuthOpen(true)}
             onLogout={() => {
               useUnread.getState().reset();
               logout();
             }}
           />
-        </div>
-
-        <div className={cn('pt-3', railCollapsed ? 'px-2' : 'px-4')}>
-          <MagneticRailLink
-            href="/studio/create"
-            aria-label="新建创作"
-            title="新建创作"
-            className={cn(
-              'flex items-center rounded-control border border-[rgb(var(--copper)/0.55)] bg-[rgb(var(--copper)/0.34)] text-small text-ink/90 transition-colors hover:bg-[rgb(var(--copper)/0.45)]',
-              railCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between px-3.5 py-2.5',
-            )}
-          >
-            {railCollapsed ? null : <span>新建创作</span>}
-            <Plus size={14} strokeWidth={1.8} />
-          </MagneticRailLink>
         </div>
 
         <motion.nav
@@ -618,7 +604,6 @@ export function StudioShell({
       </div>
 
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
-      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       <Dialog
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
@@ -669,17 +654,14 @@ export function StudioShell({
 
           {user ? (
             <div className="space-y-2 border-t border-white/50 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  setProfileOpen(true);
-                }}
-                className="flex w-full items-center gap-3 rounded-control border border-white/55 bg-white/30 px-4 py-3 text-left text-body text-ink transition-colors hover:bg-white/45"
+              <Link
+                href="/studio/profile"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-control border border-white/55 bg-white/30 px-4 py-3 text-body text-ink transition-colors hover:bg-white/45"
               >
                 <UserRound size={16} strokeWidth={1.7} className="text-muted" />
-                编辑资料
-              </button>
+                个人中心
+              </Link>
               {user.guest ? (
                 <button
                   type="button"

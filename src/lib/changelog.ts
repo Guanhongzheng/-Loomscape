@@ -1,0 +1,37 @@
+export type ChangelogKind = 'new' | 'fix' | 'refactor';
+
+export type ChangelogEntry = {
+  version: string;
+  date: string;
+  items: Array<{ kind: ChangelogKind; text: string }>;
+};
+
+/** The most recent release is always first. */
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.9.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: '个人中心：资料、统计与自己的共享空间入口' },
+      { kind: 'new', text: '设置页加入可原位展开的更新日志' },
+      { kind: 'fix', text: '折叠导航的个人资料入口更清晰、更好点按' },
+      { kind: 'fix', text: '创作/对话分享与时间线刷新移入内容框架' },
+      { kind: 'refactor', text: '重构 AI 光标浮层、设置导航与编辑资料' },
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-23',
+    items: [
+      { kind: 'new', text: '好友申请、双向删除好友、消息撤回与删除' },
+      { kind: 'new', text: '创作与对话可分享给好友' },
+      { kind: 'new', text: '工作台左导航支持折叠' },
+      { kind: 'fix', text: '设置页滚动同步、满幅框架与内层留白' },
+      { kind: 'refactor', text: '好友与群聊合并、磁吸导航与创作标签' },
+    ],
+  },
+];
+
+export function latestChangelogVersion(): string {
+  return CHANGELOG[0]?.version ?? '0.9.0';
+}

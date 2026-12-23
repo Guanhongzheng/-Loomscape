@@ -13,6 +13,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Mic, MicOff } from 'lucide-react';
 import { useEndpoints, channelReady } from '@/lib/endpoint-store';
 import { useAuth } from '@/lib/auth';
+import { useStudioTitle } from '@/lib/studio-title';
 import { clamp, isVisibleElement } from '@/lib/cursor/dom';
 import { CURSOR_PATH } from '@/lib/cursor/pointer-path';
 import { createShakeGate } from '@/lib/cursor/shake-gate';
@@ -49,6 +50,7 @@ import {
   readSpecificTargetAtCoordinates,
   readTargetAtPoint,
   targetCapabilities,
+  targetKindLabel,
   undoTargetText,
   type CursorTarget,
   type CursorTextUndo,
@@ -195,6 +197,30 @@ function sleep(ms: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 }
 
+function promptSuggestionsFor(
+  pageTitle: string,
+  capabilities: ReturnType<typeof targetCapabilities>,
+  targetKind?: string,
+): string[] {
+  if (capabilities.hasImage) {
+    return ['解释这张图', '描述画面里的细节', '提取图片中的文字'];
+  }
+  if (capabilities.hasTable) {
+    return ['分析这张表', '找出异常数据', '把表格整理成要点'];
+  }
+  if (targetKind === 'page') {
+    return pageTitle
+      ? ['总结当前页面', '找出下一步操作', '用一句话解释这页']
+      : ['帮我整理思路', '写一段开场', '找一下相关内容'];
+  }
+  if (capabilities.hasText) {
+    return ['总结这段文字', '把语气改得更克制', '提取三个要点'];
+  }
+  return pageTitle
+    ? ['总结当前页面', '找出下一步操作', '用一句话解释这页']
+    : ['帮我整理思路', '写一段开场', '找一下相关内容'];
+}
+
 export function CursorMode() {
   const router = useRouter();
   const pathname = usePathname();
@@ -223,6 +249,7 @@ export function CursorMode() {
   const [pinnedTargets, setPinnedTargets] = useState<CursorTarget[]>([]);
   const [recentTasks, setRecentTasks] = useState<CursorMemoryEntry[]>([]);
   const [recentProjects, setRecentProjects] = useState<CursorTarget[]>([]);
+  const [pageHeadings, setPageHeadings] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [preview, setPreview] = useState<CursorPreview | null>(null);
   const [undoState, setUndoState] = useState<CursorTextUndo | null>(null);
@@ -243,6 +270,7 @@ export function CursorMode() {
 
   useEffect(() => () => window.clearTimeout(pressTimer.current), []);
 
+  const pageTitle = useStudioTitle((state) => state.title);
   const enginePrefs = useEngines((state) => state.prefs);
   const textEndpointModel = useEndpoints((state) => state.endpoints.text.model);
   const textResidentId = useModelRuntime(
@@ -281,6 +309,21 @@ export function CursorMode() {
           multiple: actionCapabilities.multiple,
         })
       : [];
+  const promptSuggestions = promptSuggestionsFor(
+    pageTitle,
+    actionCapabilities,
+    actionCapabilities.flat[0]?.kind,
+  );
+  const targetLabel =
+    actionCapabilities.flat.length === 0
+      ? '等待选择目标'
+      : actionCapabilities.flat.length === 1
+        ? `${targetKindLabel(actionCapabilities.flat[0].kind)} · ${actionCapabilities.flat[0].label}`
+        : `${actionCapabilities.flat.length} 个目标`;
+  const applyPromptSuggestion = (value: string) => {
+    setCommand(value);
+    window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
+  };
 
   const cursorRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -330,6 +373,18 @@ export function CursorMode() {
       }, resetAfter);
     }
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      setPageHeadings(
+        pageContext()
+          .headings.filter((heading) => Boolean(heading))
+          .slice(0, 3),
+      );
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [menuOpen, pathname]);
 
   useEffect(() => {
     if (!useEngines.getState().loaded) void useEngines.getState().load();
@@ -2154,6 +2209,18 @@ export function CursorMode() {
               ×
             </button>
           </div>
+          {hasIdentity && authReady ? (
+            <div className="cursor-mode-menu__brief" aria-label="AI 光标当前上下文摘要">
+              <div className="cursor-mode-menu__brief-page">
+                <span>当前页</span>
+                <strong>{pageTitle || '未命名页面'}</strong>
+              </div>
+              <div className="cursor-mode-menu__brief-meta">
+                <span>{modelLabel}</span>
+                <span>{targetLabel}</span>
+              </div>
+            </div>
+          ) : null}
           {!hasIdentity || !authReady ? (
             <CursorAuthGate ready={authReady} onLogin={() => setLoginOpen(true)} />
           ) : preview ? (
@@ -2193,11 +2260,36 @@ export function CursorMode() {
                   window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
                 }}
               />
+              {pageHeadings.length > 0 ? (
+                <div className="cursor-mode-outline" aria-label="当前页面结构">
+                  <span className="cursor-mode-outline__label">页面结构</span>
+                  <div className="cursor-mode-outline__items">
+                    {pageHeadings.map((heading, index) => (
+                      <span key={`${index}-${heading}`} title={heading}>
+                        {heading}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {status ? (
                 <p className="cursor-mode-menu__status" data-tone={statusTone} aria-live="polite">
                   {status}
                 </p>
               ) : null}
+              <div className="cursor-mode-prompts" aria-label="推荐指令">
+                <span className="cursor-mode-prompts__label">试试</span>
+                {promptSuggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    title={suggestion}
+                    onClick={() => applyPromptSuggestion(suggestion)}
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
               <form className="cursor-mode-menu__composer" onSubmit={submitCommand}>
                 <input
                   ref={inputRef}
