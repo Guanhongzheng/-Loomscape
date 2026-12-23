@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.11.2`
+- 版本：`0.11.3`
 - 许可证：MIT
 
 ## 功能
@@ -60,6 +60,21 @@ SILICONFLOW_API_KEY=
 ```
 
 填入后，设置页的外部端点会显示“默认开源 Key”，浏览器中的 API Key 可以留空；没有服务器默认 Key 时，直接在通道的 API Key 输入框填写并保存即可使用。需要覆盖时也可以在那里填写自己的 Key。本地开发时写入 `.env.local`，部署时在平台的配置中心或环境变量中设置同名变量即可。真实 Key 不要提交到仓库。
+
+### 外部端点服务商官网
+
+| 服务商 | 官网 | 用于 |
+| --- | --- | --- |
+| OpenAI | [platform.openai.com](https://platform.openai.com/) | 图像、嵌入、语音 |
+| 硅基流动 SiliconFlow | [siliconflow.cn](https://www.siliconflow.cn/) | 图像、嵌入、语音 |
+| 智谱 AI | [open.bigmodel.cn](https://open.bigmodel.cn/) | 图像、嵌入 |
+| 火山方舟 | [volcengine.com/product/ark](https://www.volcengine.com/product/ark) | 图像 |
+| 腾讯混元 | [hunyuan.tencent.com](https://hunyuan.tencent.com/) | 图像、嵌入 |
+| Stability AI | [platform.stability.ai](https://platform.stability.ai/) | 图像 |
+| 通义千问 DashScope | [dashscope.aliyun.com](https://dashscope.aliyun.com/) | 嵌入 |
+| Jina AI | [jina.ai](https://jina.ai/) | 嵌入 |
+| Groq | [groq.com](https://groq.com/) | 语音 |
+| DeepInfra | [deepinfra.com](https://deepinfra.com/) | 语音 |
 
 文本模型默认仍使用 OpenAI 预设，可在 `设置 → 模型与连接` 中选择 OpenAI、Anthropic、Gemini、智谱、DeepSeek、SiliconFlow 或自建兼容端点。
 
