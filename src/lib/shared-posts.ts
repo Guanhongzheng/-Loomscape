@@ -118,3 +118,11 @@ export async function updateCloudPost(
     .eq('id', postId);
   if (error) throw mapCloudSocialError(error);
 }
+
+export async function deleteCloudPost(
+  supabase: SupabaseClient,
+  postId: string,
+): Promise<void> {
+  const { error } = await supabase.from('shared_posts').delete().eq('id', postId);
+  if (error) throw mapCloudSocialError(error);
+}

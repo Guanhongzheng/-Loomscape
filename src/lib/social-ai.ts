@@ -27,7 +27,7 @@ export function socialAiSystem(conversationName: string): string {
 /** Build a bounded group-chat transcript for a one-shot model request. */
 export function buildAiPrompt(history: Message[], current: string): string {
   const recent = history
-    .filter((message) => !message.id.startsWith('pending:'))
+    .filter((message) => !message.id.startsWith('pending:') && !message.recalledAt)
     .slice(-20)
     .map((message) => {
       const body = isAiMessage(message.text)

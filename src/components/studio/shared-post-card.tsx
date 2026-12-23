@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Pencil, Plus } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/field';
 import { SpotlightRing } from '@/components/ui/spotlight';
@@ -17,6 +17,7 @@ export function SharedPostCard({
   workBusy = false,
   onSaveContent,
   onAddWork,
+  onDelete,
 }: {
   post: SharedPost;
   own: boolean;
@@ -24,6 +25,7 @@ export function SharedPostCard({
   workBusy?: boolean;
   onSaveContent: (content: string) => Promise<boolean>;
   onAddWork?: () => void;
+  onDelete?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(post.content);
@@ -69,17 +71,24 @@ export function SharedPostCard({
           </span>
         </span>
         {own && !editing ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setDraft(post.content);
-              setEditing(true);
-            }}
-          >
-            <Pencil size={12} />
-            编辑
-          </Button>
+          <span className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setDraft(post.content);
+                setEditing(true);
+              }}
+            >
+              <Pencil size={12} />
+              编辑
+            </Button>
+            {onDelete ? (
+              <Button variant="ghost" size="sm" onClick={onDelete} aria-label="删除动态">
+                <Trash2 size={12} />
+              </Button>
+            ) : null}
+          </span>
         ) : null}
       </div>
 

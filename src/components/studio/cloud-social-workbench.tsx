@@ -23,6 +23,7 @@ import { Input, Textarea } from '@/components/ui/field';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { AuthDialog } from '@/components/intro/auth-dialog';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
 import { profileDisplayName, useAuth } from '@/lib/auth';
@@ -41,21 +42,24 @@ import {
   socialAiSystem,
 } from '@/lib/social-ai';
 import {
-  addCloudContact,
   countCloudUnread,
   createCloudGroup,
-  ensureCloudDirect,
+  hideCloudMessage,
   joinCloudGroupByCode,
   listCloudContacts,
   listCloudConversations,
+  listCloudFriendRequests,
   listCloudMessages,
   mapCloudMessage,
   markCloudConversationRead,
+  recallCloudMessage,
+  respondCloudFriendRequest,
+  sendCloudFriendRequest,
   sendCloudMessage,
   setCloudAnnouncement,
   type CloudConversation,
 } from '@/lib/cloud-social';
-import type { Contact, Message } from '@/lib/social-types';
+import type { Contact, FriendRequest, Message } from '@/lib/social-types';
 import {
   enqueueSocialMessage,
   flushSocialOutbox,
@@ -78,6 +82,7 @@ export function CloudSocialWorkbench() {
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [conversations, setConversations] = useState<CloudConversation[]>([]);
+  const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageTick, setMessageTick] = useState(0);
@@ -89,6 +94,8 @@ export function CloudSocialWorkbench() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
+  const [requestBusy, setRequestBusy] = useState('');
+  const [messageBusy, setMessageBusy] = useState('');
   const [sending, setSending] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -137,12 +144,15 @@ export function CloudSocialWorkbench() {
   const clearSocialState = useCallback(() => {
     setContacts([]);
     setConversations([]);
+    setRequests([]);
     setActiveId(null);
     setMessages([]);
     setDraft('');
     setLoadError('');
     setLoading(false);
     setActionBusy(false);
+    setRequestBusy('');
+    setMessageBusy('');
     setSending(false);
     setAiBusy(false);
     setGroupOpen(false);
@@ -162,6 +172,13 @@ export function CloudSocialWorkbench() {
       ]);
       setContacts(nextContacts);
       setConversations(nextConversations);
+      try {
+        setRequests(await listCloudFriendRequests(client, profileId));
+      } catch {
+        // Keep contacts and conversations usable until the friend-request
+        // migration has been applied in this environment.
+        setRequests([]);
+      }
       setActiveId((current) =>
         current && nextConversations.some((conversation) => conversation.id === current)
           ? current
@@ -198,7 +215,7 @@ export function CloudSocialWorkbench() {
     let cancelled = false;
     void (async () => {
       try {
-        const rows = await listCloudMessages(client, activeId);
+        const rows = await listCloudMessages(client, activeId, profileId ?? undefined);
         if (!cancelled) {
           setMessages(rows);
           setLoadError('');
@@ -291,6 +308,27 @@ export function CloudSocialWorkbench() {
       )
       .on(
         'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages' },
+        (payload) => {
+          const incoming = mapCloudMessage(
+            payload.new as Parameters<typeof mapCloudMessage>[0],
+          );
+          if (incoming.conversationId === activeIdRef.current) {
+            setMessages((rows) =>
+              rows.map((row) => (row.id === incoming.id ? incoming : row)),
+            );
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'friend_requests' },
+        () => {
+          void refresh();
+        },
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'conversations' },
         () => {
           void refresh();
@@ -344,17 +382,35 @@ export function CloudSocialWorkbench() {
 
     setActionBusy(true);
     try {
-      await addCloudContact(client, profileId, uid, nameInput);
-      const conversationId = await ensureCloudDirect(client, uid);
+      await sendCloudFriendRequest(client, uid, nameInput);
       setUidInput('');
       setNameInput('');
       await refresh();
-      setActiveId(conversationId);
-      toast('已加入通讯录', 'success');
+      toast('好友申请已发送，等待对方同意', 'success');
     } catch (error) {
       toast(describeError(error), 'error');
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const respondRequest = async (request: FriendRequest, accept: boolean) => {
+    const client = getSupabase();
+    if (!client) return;
+    setRequestBusy(request.id);
+    try {
+      const conversationId = await respondCloudFriendRequest(client, request.id, accept);
+      await refresh();
+      if (accept) {
+        if (conversationId) setActiveId(conversationId);
+        toast('已同意好友申请', 'success');
+      } else {
+        toast('已拒绝好友申请', 'success');
+      }
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setRequestBusy('');
     }
   };
 
@@ -555,6 +611,56 @@ export function CloudSocialWorkbench() {
     }
   };
 
+  const recallMessage = async (message: Message) => {
+    if (!profileId || message.id.startsWith('pending:') || message.recalledAt) return;
+    const client = getSupabase();
+    if (!client) return;
+    const ok = await confirmDialog({
+      title: '撤回消息',
+      description: '所有成员会看到“已撤回”，这条消息的原文不会再显示。',
+      confirmLabel: '撤回',
+      danger: true,
+    });
+    if (!ok) return;
+    setMessageBusy(message.id);
+    try {
+      await recallCloudMessage(client, message.id);
+      setMessages((rows) =>
+        rows.map((row) =>
+          row.id === message.id ? { ...row, text: '', recalledAt: Date.now() } : row,
+        ),
+      );
+      toast('消息已撤回', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setMessageBusy('');
+    }
+  };
+
+  const deleteMessage = async (message: Message) => {
+    if (!profileId || message.id.startsWith('pending:')) return;
+    const client = getSupabase();
+    if (!client) return;
+    const ok = await confirmDialog({
+      title: '删除消息',
+      description: '这条消息只会从你的视图中删除，其他成员仍可看到。',
+      confirmLabel: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    setMessageBusy(message.id);
+    try {
+      await hideCloudMessage(client, message.id);
+      setMessages((rows) => rows.filter((row) => row.id !== message.id));
+      toast('已从当前视图删除', 'success');
+    } catch (error) {
+      toast(describeError(error), 'error');
+    } finally {
+      setMessageBusy('');
+    }
+  };
+
   const header = (
     <WorkbenchHeader
       index="07"
@@ -638,7 +744,7 @@ export function CloudSocialWorkbench() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden">
         <div className="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1">
-          <Panel title="我的 UID" hint="把这一串给对方，即可互加">
+          <Panel title="我的 UID" hint="把这一串给对方，即可申请加好友">
             <div className="flex items-center gap-2">
               <code
                 data-cloud-uid={cloudUser.uid}
@@ -682,10 +788,63 @@ export function CloudSocialWorkbench() {
                   className="shrink-0"
                   disabled={actionBusy}
                 >
-                  添加
+                  发送申请
                 </Button>
               </div>
             </div>
+          </Panel>
+
+          <Panel
+            title="好友申请"
+            hint={requests.length > 0 ? `${requests.length} 条` : undefined}
+            bodyClassName="p-2.5"
+          >
+            {requests.length === 0 ? (
+              <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
+                暂无好友申请。发送申请后，对方同意才会成为好友。
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {requests.map((request) => (
+                  <li key={request.id} className="rounded-lg px-2 py-2">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[rgb(var(--sunken))] text-micro text-[rgb(var(--accent))] shadow-[var(--shadow-inset-sm)]">
+                        {request.handle.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-small text-ink/90">
+                          {request.handle}
+                        </span>
+                        <span className="mt-0.5 block truncate font-mono text-micro text-muted/60">
+                          @{request.uid} ·{' '}
+                          {request.direction === 'incoming' ? '想加你为好友' : '等待对方同意'}
+                        </span>
+                      </span>
+                    </div>
+                    {request.direction === 'incoming' ? (
+                      <div className="mt-2 flex justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={requestBusy === request.id}
+                          onClick={() => void respondRequest(request, false)}
+                        >
+                          拒绝
+                        </Button>
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          disabled={requestBusy === request.id}
+                          onClick={() => void respondRequest(request, true)}
+                        >
+                          同意
+                        </Button>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
 
           <Panel
@@ -695,7 +854,7 @@ export function CloudSocialWorkbench() {
           >
             {contacts.length === 0 ? (
               <p className="px-2 py-2 text-meta leading-relaxed text-muted/75">
-                添加云端 UID 后，这里会出现好友和他们的空间入口。
+                对方同意好友申请后，这里会出现好友和他们的空间入口。
               </p>
             ) : (
               <ul className="space-y-1">
@@ -741,7 +900,9 @@ export function CloudSocialWorkbench() {
           >
             {conversations.length === 0 ? (
               <p className="px-2 py-3 text-meta leading-relaxed text-muted/75">
-                {loading ? '正在加载云端会话…' : '还没有会话。添加一个云端 UID，或加入一个群组。'}
+                {loading
+                  ? '正在加载云端会话…'
+                  : '还没有会话。同意好友申请后可直接开始直聊，或加入一个群组。'}
               </p>
             ) : (
               <ul className="space-y-1">
@@ -871,14 +1032,21 @@ export function CloudSocialWorkbench() {
                   </div>
                 ) : (
                   messages.map((message) => {
-                    const ai = isAiMessage(message.text);
+                    const recalled = Boolean(message.recalledAt);
+                    const ai = !recalled && isAiMessage(message.text);
                     const mine = message.authorUid === profileUid && !ai;
-                    const body = ai ? message.text.slice(SOCIAL_AI_PREFIX.length).trim() : message.text;
+                    const ownMessage = message.authorUid === profileUid;
+                    const pending = message.id.startsWith('pending:');
+                    const body = recalled
+                      ? '已撤回'
+                      : ai
+                        ? message.text.slice(SOCIAL_AI_PREFIX.length).trim()
+                        : message.text;
                     return (
                       <div
                         key={message.id}
                         className={cn(
-                          'render-lazy flex flex-col',
+                          'group render-lazy flex flex-col',
                           mine ? 'items-end' : 'items-start',
                         )}
                       >
@@ -905,20 +1073,46 @@ export function CloudSocialWorkbench() {
                               minute: '2-digit',
                             })}
                           </span>
-                          {message.id.startsWith('pending:') ? (
+                          {pending ? (
                             <span className="rounded-full bg-[rgb(var(--copper))]/20 px-1.5 py-0.5 text-micro text-[rgb(var(--copper))]">
                               待发送
+                            </span>
+                          ) : null}
+                          {!pending ? (
+                            <span className="ml-auto flex items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+                              {ownMessage && !recalled ? (
+                                <button
+                                  type="button"
+                                  disabled={messageBusy === message.id}
+                                  onClick={() => void recallMessage(message)}
+                                  aria-label="撤回消息"
+                                  className="rounded px-1.5 py-0.5 text-micro text-muted/55 transition-colors hover:bg-white/40 hover:text-ink disabled:opacity-40"
+                                >
+                                  撤回
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                disabled={messageBusy === message.id}
+                                onClick={() => void deleteMessage(message)}
+                                aria-label="删除消息"
+                                className="rounded px-1.5 py-0.5 text-micro text-muted/55 transition-colors hover:bg-white/40 hover:text-ink disabled:opacity-40"
+                              >
+                                删除
+                              </button>
                             </span>
                           ) : null}
                         </div>
                         <div
                           className={cn(
                             'max-w-[76%] rounded-card px-4 py-2.5 text-body leading-relaxed',
-                            ai
-                              ? 'border border-[rgb(var(--accent))]/30 bg-[rgb(var(--surface))] text-ink/90 shadow-[var(--shadow-neu-sm)]'
-                              : mine
-                                ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
-                                : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
+                            recalled
+                              ? 'border border-white/40 bg-white/20 italic text-muted/70'
+                              : ai
+                                ? 'border border-[rgb(var(--accent))]/30 bg-[rgb(var(--surface))] text-ink/90 shadow-[var(--shadow-neu-sm)]'
+                                : mine
+                                  ? 'bg-[rgb(var(--accent))] text-[rgb(var(--paper))]'
+                                  : 'bg-[rgb(var(--surface))] text-ink/85 shadow-[var(--shadow-neu-sm)]',
                           )}
                         >
                           {body}

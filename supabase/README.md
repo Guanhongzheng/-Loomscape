@@ -28,6 +28,8 @@ SUPABASE_JWKS_URL=https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.jso
 2. `migrations/202612160002_service_role_grants.sql`
 3. `migrations/202612230001_shared_space.sql`
 4. `migrations/202612240001_shared_posts.sql`
+5. `migrations/202612250001_friend_requests.sql`
+6. `migrations/202612250002_message_actions.sql`
 
 第一份迁移创建 `profiles`、`contacts`、`conversations`、
 `conversation_members`、`messages`，以及 RLS、Auth 触发器、RPC 和
@@ -35,6 +37,7 @@ Realtime publication。第二份给服务端 `service_role` 补上表与函数�
 PostgreSQL 权限（RLS bypass 本身不等于表权限）。第三份创建共享空间表
 `shared_works`，允许所有已登录云端用户浏览、仅允许作者发布/更新/删除自己的作品。
 第四份创建共享动态表 `shared_posts`，动态可以附带作者自己的共享作品。
+第五份创建好友申请表 `friend_requests`，并把 `contacts` 的写入收紧到接受申请的服务端函数。第六份增加消息撤回字段与按用户隐藏消息的 `message_deletions`。
 
 ## 3. Auth 回跳地址
 
@@ -56,6 +59,8 @@ PostgreSQL 权限（RLS bypass 本身不等于表权限）。第三份创建共�
 ## 5. 数据边界
 
 - 社交数据（资料、联系人、会话、消息、公告）读写全部经过 Supabase Auth + RLS。
+- 好友关系必须双方同意：`friend_requests` 只允许参与者读取，写操作只通过 `send_friend_request` / `respond_friend_request` 服务端函数；`contacts` 已撤销客户端直接写入权限。
+- 撤回消息会清空原文并标记 `recalled_at`；删除消息只写入当前用户的 `message_deletions`，不会从其他成员视图删除。
 - 共享空间 `shared_works` 对已登录云端用户可读，只有作者本人可以发布、更新或删除自己的分享；共享快照可能包含作品中的图像 data URL。
 - 共享动态 `shared_posts` 同样对已登录云端用户可读，只有作者本人可以编辑或删除；动态可以附带作者自己的共享作品。
 - 新消息、会话和成员变化通过 Realtime Postgres Changes 订阅；Realtime 事件同样受 RLS 限制。

@@ -10,6 +10,7 @@ import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { WorkbenchHeader } from '@/components/studio/workbench';
 import { SharedPostCard } from '@/components/studio/shared-post-card';
 import { SharedWorkCard } from '@/components/studio/shared-work-card';
+import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { usePreferences } from '@/lib/preferences-store';
 import { useAuth } from '@/lib/auth';
@@ -31,6 +32,7 @@ import {
 } from '@/lib/shared-works';
 import {
   createCloudPost,
+  deleteCloudPost,
   listCloudPosts,
   updateCloudPost,
   type SharedPost,
@@ -226,6 +228,26 @@ export function SharedSpace() {
     } catch (cause) {
       toast(describeError(cause), 'error');
       return false;
+    }
+  };
+
+  const removePost = async (postId: string) => {
+    if (!cloudUser) return;
+    const client = getSupabase();
+    if (!client) return;
+    const ok = await confirmDialog({
+      title: '删除动态',
+      description: '删除这条动态？此操作不可撤销。',
+      confirmLabel: '删除',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteCloudPost(client, postId);
+      toast('动态已删除', 'success');
+      await refresh();
+    } catch (cause) {
+      toast(describeError(cause), 'error');
     }
   };
 
@@ -469,6 +491,7 @@ export function SharedSpace() {
                       onAddWork={
                         !own && post.work ? () => void addWork(post.work as SharedWork) : undefined
                       }
+                      onDelete={own ? () => void removePost(post.id) : undefined}
                     />
                   );
                 })}

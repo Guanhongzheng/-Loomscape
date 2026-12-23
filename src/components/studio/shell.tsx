@@ -121,6 +121,8 @@ export function StudioShell({
     pathname === '/studio/chat' ||
     pathname === '/studio/timeline' ||
     pathname.startsWith('/studio/timeline/') ||
+    pathname === '/studio/social' ||
+    pathname.startsWith('/studio/social/friend/') ||
     pathname === '/studio/shared';
   const fillViewport = pathname === '/studio/chat';
   const viewportLocked = fixedViewport && !gated;
@@ -421,7 +423,7 @@ export function StudioShell({
             className={cn(
               'page-enter mx-auto w-full',
               fullBleed && !gated
-                ? 'max-w-none p-0'
+                ? 'max-w-none px-4 py-4 md:px-5 md:py-5 xl:px-6'
                 : 'max-w-[1400px] px-4 py-6 md:px-8 md:py-8 xl:px-10',
               fixedViewport && 'flex h-full min-h-0 flex-col',
               fillViewport && !gated && 'xl:flex xl:h-full xl:min-h-0 xl:flex-col',

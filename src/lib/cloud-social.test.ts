@@ -3,6 +3,7 @@ import {
   cloudDisplayName,
   mapCloudContact,
   mapCloudConversation,
+  mapCloudFriendRequest,
   mapCloudMessage,
   mapCloudSocialError,
   type CloudProfileRow,
@@ -62,6 +63,37 @@ describe('cloud social mappers', () => {
       text: '你好',
       createdAt: Date.parse('2026-12-16T05:01:02.003Z'),
     });
+    expect(
+      mapCloudMessage({
+        ...row,
+        text: '',
+        recalled_at: '2026-12-16T05:02:00.000Z',
+      }),
+    ).toMatchObject({ recalledAt: Date.parse('2026-12-16T05:02:00.000Z') });
+  });
+
+  it('maps incoming and outgoing friend requests', () => {
+    const row: Parameters<typeof mapCloudFriendRequest>[0] = {
+      id: 'req-1',
+      requester_id: otherId,
+      recipient_id: viewerId,
+      requester_alias: null,
+      status: 'pending',
+      created_at: '2026-12-16T05:00:00.000Z',
+      updated_at: '2026-12-16T05:00:00.000Z',
+      responded_at: null,
+    };
+    expect(mapCloudFriendRequest(row, bob, viewerId)).toEqual({
+      id: 'req-1',
+      uid: 'BOB12345',
+      handle: 'Bob 展示名',
+      direction: 'incoming',
+      createdAt: Date.parse('2026-12-16T05:00:00.000Z'),
+    });
+    expect(
+      mapCloudFriendRequest({ ...row, requester_id: viewerId, recipient_id: otherId }, bob, viewerId)
+        .direction,
+    ).toBe('outgoing');
   });
 
   it('derives the direct conversation name from the other member and keeps the read watermark', () => {
@@ -155,5 +187,14 @@ describe('cloud social mappers', () => {
       '尚未初始化',
     );
     expect(mapCloudSocialError({ message: 'invalid_message' }).message).toContain('2000');
+    expect(mapCloudSocialError({ code: 'PGRST202', message: 'missing' }).message).toContain(
+      '最新的 Supabase 迁移',
+    );
+    expect(mapCloudSocialError({ message: 'not_message_author' }).message).toBe(
+      '只能撤回自己发送的消息',
+    );
+    expect(mapCloudSocialError({ message: 'already_friends' }).message).toBe(
+      '你们已经是好友了',
+    );
   });
 });

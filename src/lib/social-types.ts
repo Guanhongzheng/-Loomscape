@@ -29,4 +29,15 @@ export type Message = {
   authorHandle: string;
   text: string;
   createdAt: number;
+  /** Recalled messages stay in the timeline but their content is gone. */
+  recalledAt?: number;
+};
+
+export type FriendRequest = {
+  id: string;
+  /** The other participant's public identity. */
+  uid: string;
+  handle: string;
+  direction: 'incoming' | 'outgoing';
+  createdAt: number;
 };

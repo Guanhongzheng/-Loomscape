@@ -131,9 +131,11 @@ SPEECH_MODEL=whisper-1
 
 云端账号下提供：
 
-- 私聊、群聊、群公告与联系人；
+- 私聊、群聊、群公告与联系人；添加好友需要发送申请并由对方同意；
+- 消息支持撤回（所有成员看到“已撤回”）和删除（仅从当前账号视图隐藏）；
 - 群聊里输入 `@AI`（或点击 `@AI` 按钮）调用当前文本引擎，生成结果会自动发送到群聊并跨设备可见；
-- `/studio/shared` 共享空间：把自己保存的作品发布到云端，也可以发布动态、编辑自己的动态内容，并在新建动态时附带一件本机创作；好友在 `/studio/social` 打开好友页可查看其共享作品并添加到自己的本机作品库，导入的作品会标注“共享”；
+- `/studio/shared` 共享空间：把自己保存的作品发布到云端，也可以发布、编辑和删除动态，并在新建动态时附带一件本机创作；好友在 `/studio/social` 打开好友页可查看其共享作品并添加到自己的本机作品库，导入的作品会标注“共享”；
+- 好友申请、消息撤回/删除需要执行 `supabase/migrations/202612250001_friend_requests.sql` 和 `supabase/migrations/202612250002_message_actions.sql`；
 - `/studio/shared` 与好友页需要先执行 `supabase/migrations/202612230001_shared_space.sql` 和 `supabase/migrations/202612240001_shared_posts.sql`。
 
 ### 生产构建

@@ -1,7 +1,7 @@
 'use client';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Contact, Conversation, Message } from './social-types';
+import type { Contact, Conversation, FriendRequest, Message } from './social-types';
 
 export type CloudProfileRow = {
   id: string;
@@ -46,6 +46,18 @@ type CloudMessageRow = {
   author_handle: string;
   text: string;
   created_at: string;
+  recalled_at?: string | null;
+};
+
+type CloudFriendRequestRow = {
+  id: string;
+  requester_id: string;
+  recipient_id: string;
+  requester_alias: string | null;
+  status: 'pending' | 'accepted' | 'declined';
+  created_at: string;
+  updated_at: string;
+  responded_at: string | null;
 };
 
 export type CloudConversation = Conversation & {
@@ -72,8 +84,21 @@ export function mapCloudSocialError(error: CloudErrorLike): Error {
   if (error?.code === 'PGRST205' || /could not find the table/i.test(message)) {
     return new Error('云端数据库尚未初始化，请先执行 Supabase 迁移');
   }
+  if (error?.code === 'PGRST202' || /could not find the function/i.test(message)) {
+    return new Error('云端功能尚未初始化，请先执行最新的 Supabase 迁移');
+  }
   if (/uid_not_found/i.test(message)) return new Error('找不到这个 UID');
   if (/cannot_message_self/i.test(message)) return new Error('不能和自己建立会话');
+  if (/cannot_add_self/i.test(message)) return new Error('不能添加自己为好友');
+  if (/already_friends/i.test(message)) return new Error('你们已经是好友了');
+  if (/incoming_request_pending/i.test(message)) {
+    return new Error('对方已经向你发送了好友申请，请在申请列表处理');
+  }
+  if (/request_not_found/i.test(message)) return new Error('这条好友申请已经失效');
+  if (/alias_too_long/i.test(message)) return new Error('备注名最多 80 个字符');
+  if (/message_not_found/i.test(message)) return new Error('消息不存在或已被删除');
+  if (/not_message_author/i.test(message)) return new Error('只能撤回自己发送的消息');
+  if (/message_already_recalled/i.test(message)) return new Error('这条消息已经撤回');
   if (/group_not_found/i.test(message)) return new Error('群号不存在或已失效');
   if (/not_allowed/i.test(message)) return new Error('没有权限执行这个操作');
   if (/not_a_member/i.test(message)) return new Error('你已经不在这个会话里');
@@ -137,7 +162,7 @@ export function mapCloudConversation(
 }
 
 export function mapCloudMessage(row: CloudMessageRow): Message {
-  return {
+  const message: Message = {
     id: row.id,
     conversationId: row.conversation_id,
     authorUid: row.author_uid,
@@ -145,17 +170,27 @@ export function mapCloudMessage(row: CloudMessageRow): Message {
     text: row.text,
     createdAt: toMs(row.created_at),
   };
+  if (row.recalled_at) message.recalledAt = toMs(row.recalled_at);
+  return message;
+}
+
+export function mapCloudFriendRequest(
+  row: CloudFriendRequestRow,
+  profile: CloudProfileRow,
+  viewerId: string,
+): FriendRequest {
+  return {
+    id: row.id,
+    uid: profile.uid,
+    handle: cloudDisplayName(profile),
+    direction: row.recipient_id === viewerId ? 'incoming' : 'outgoing',
+    createdAt: toMs(row.created_at),
+  };
 }
 
 function firstRow<T>(data: unknown): T | null {
   if (Array.isArray(data)) return (data[0] as T | undefined) ?? null;
   return (data as T | null) ?? null;
-}
-
-async function lookupProfile(supabase: SupabaseClient, uid: string): Promise<CloudProfileRow | null> {
-  const { data, error } = await supabase.rpc('lookup_profile', { p_uid: uid });
-  if (error) throw mapCloudSocialError(error);
-  return firstRow<CloudProfileRow>(data);
 }
 
 export async function listCloudContacts(
@@ -187,35 +222,67 @@ export async function listCloudContacts(
   });
 }
 
-export async function addCloudContact(
+export async function listCloudFriendRequests(
   supabase: SupabaseClient,
   viewerId: string,
-  rawUid: string,
-  alias?: string,
-): Promise<Contact> {
-  const uid = rawUid.trim().toUpperCase();
-  if (uid.length < 4) throw new Error('UID 至少 4 位');
-  const profile = await lookupProfile(supabase, uid);
-  if (!profile) throw new Error('找不到这个 UID');
-  if (profile.id === viewerId) throw new Error('这是你自己的 UID');
-
-  const aliasValue = alias?.trim();
+): Promise<FriendRequest[]> {
   const { data, error } = await supabase
-    .from('contacts')
-    .upsert(
-      {
-        owner_id: viewerId,
-        contact_id: profile.id,
-        // Omit an empty alias so re-adding an existing contact does not erase
-        // the nickname the owner set earlier.
-        ...(aliasValue ? { alias: aliasValue } : {}),
-      },
-      { onConflict: 'owner_id,contact_id' },
+    .from('friend_requests')
+    .select(
+      'id, requester_id, recipient_id, requester_alias, status, created_at, updated_at, responded_at',
     )
-    .select('contact_id, alias, created_at')
-    .single();
+    .eq('status', 'pending')
+    .or(`requester_id.eq.${viewerId},recipient_id.eq.${viewerId}`)
+    .order('created_at', { ascending: false })
+    .limit(100);
   if (error) throw mapCloudSocialError(error);
-  return mapCloudContact(data as CloudContactRow, profile);
+  const rows = (data ?? []) as CloudFriendRequestRow[];
+  if (rows.length === 0) return [];
+
+  const otherIds = [
+    ...new Set(rows.map((row) => (row.requester_id === viewerId ? row.recipient_id : row.requester_id))),
+  ];
+  const { data: profileRows, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, uid, handle, display_name, bio, avatar_url')
+    .in('id', otherIds);
+  if (profileError) throw mapCloudSocialError(profileError);
+  const profiles = new Map(
+    ((profileRows ?? []) as CloudProfileRow[]).map((profile) => [profile.id, profile]),
+  );
+
+  return rows.flatMap((row) => {
+    const otherId = row.requester_id === viewerId ? row.recipient_id : row.requester_id;
+    const profile = profiles.get(otherId);
+    return profile ? [mapCloudFriendRequest(row, profile, viewerId)] : [];
+  });
+}
+
+export async function sendCloudFriendRequest(
+  supabase: SupabaseClient,
+  targetUid: string,
+  alias?: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc('send_friend_request', {
+    p_uid: targetUid.trim().toUpperCase(),
+    p_alias: alias?.trim() || null,
+  });
+  if (error) throw mapCloudSocialError(error);
+  if (typeof data !== 'string') throw new Error('云端没有返回好友申请 ID');
+  return data;
+}
+
+export async function respondCloudFriendRequest(
+  supabase: SupabaseClient,
+  requestId: string,
+  accept: boolean,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('respond_friend_request', {
+    p_request_id: requestId,
+    p_accept: accept,
+  });
+  if (error) throw mapCloudSocialError(error);
+  return typeof data === 'string' ? data : null;
 }
 
 export async function listCloudConversations(
@@ -300,14 +367,69 @@ export async function joinCloudGroupByCode(
 export async function listCloudMessages(
   supabase: SupabaseClient,
   conversationId: string,
+  viewerId?: string,
 ): Promise<Message[]> {
-  const { data, error } = await supabase
+  const baseSelect =
+    'id, conversation_id, author_id, author_uid, author_handle, text, created_at';
+  const primary = await supabase
     .from('messages')
-    .select('id, conversation_id, author_id, author_uid, author_handle, text, created_at')
+    .select(`${baseSelect}, recalled_at`)
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true });
+
+  let rows: CloudMessageRow[] = [];
+  if (primary.error) {
+    // A deployment that predates the recall migration should still render the
+    // existing timeline; the new actions simply remain unavailable.
+    const missingRecall =
+      /recalled_at/i.test(primary.error.message) || primary.error.code === '42703';
+    if (!missingRecall) throw mapCloudSocialError(primary.error);
+    const fallback = await supabase
+      .from('messages')
+      .select(baseSelect)
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true });
+    if (fallback.error) throw mapCloudSocialError(fallback.error);
+    rows = (fallback.data ?? []) as CloudMessageRow[];
+  } else {
+    rows = (primary.data ?? []) as CloudMessageRow[];
+  }
+
+  if (rows.length > 0 && viewerId) {
+    try {
+      const ids = rows.map((row) => row.id);
+      const { data: hiddenRows, error: hiddenError } = await supabase
+        .from('message_deletions')
+        .select('message_id')
+        .eq('user_id', viewerId)
+        .in('message_id', ids);
+      if (hiddenError) throw hiddenError;
+      const hidden = new Set(
+        ((hiddenRows ?? []) as { message_id: string }[]).map((row) => row.message_id),
+      );
+      rows = rows.filter((row) => !hidden.has(row.id));
+    } catch {
+      // Keep the timeline readable before the optional deletion table exists.
+    }
+  }
+
+  return rows.map(mapCloudMessage);
+}
+
+export async function recallCloudMessage(
+  supabase: SupabaseClient,
+  messageId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('recall_message', { p_message_id: messageId });
   if (error) throw mapCloudSocialError(error);
-  return ((data ?? []) as CloudMessageRow[]).map(mapCloudMessage);
+}
+
+export async function hideCloudMessage(
+  supabase: SupabaseClient,
+  messageId: string,
+): Promise<void> {
+  const { error } = await supabase.rpc('hide_message', { p_message_id: messageId });
+  if (error) throw mapCloudSocialError(error);
 }
 
 export async function sendCloudMessage(

@@ -43,12 +43,14 @@ describe('social AI helpers', () => {
           text: `${SOCIAL_AI_PREFIX}上次的回答`,
         }),
         message({ id: 'pending:x', text: '待发送内容' }),
+        message({ id: 'm3', text: '', recalledAt: 200 }),
       ],
       '@AI 继续',
     );
     expect(prompt).toContain('老周: 先看这一条');
     expect(prompt).toContain('AI 助手: 上次的回答');
     expect(prompt).not.toContain('待发送内容');
+    expect(prompt).not.toContain('阿织:');
     expect(prompt).toContain('请回答这条 @AI 消息：');
     expect(prompt).toContain('@AI 继续');
   });
