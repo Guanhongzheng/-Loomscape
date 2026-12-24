@@ -2,6 +2,7 @@ import {
   History,
   LayoutGrid,
   MessagesSquare,
+  MousePointer2,
   Settings2,
   Share2,
   Sparkles,
@@ -89,10 +90,29 @@ const TIMELINE: WorkbenchTile = {
   span: '',
 };
 
+const CURSOR_MEMORY: WorkbenchTile = {
+  href: '/studio/cursor-memory',
+  index: '07',
+  title: '光标记忆',
+  desc: 'AI 光标最近完成的任务、动作与页面路径。',
+  meta: 'cursor · memory · local',
+  icon: MousePointer2,
+  span: '',
+};
+
 export const WORKBENCHES: WorkbenchTile[] = [CREATE, CHAT, SOCIAL, SETTINGS];
 
 /** All studio destinations in display order; used for route titles too. */
-export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, SHARED, SETTINGS];
+export const DOCK: WorkbenchTile[] = [
+  OVERVIEW,
+  CREATE,
+  CHAT,
+  TIMELINE,
+  CURSOR_MEMORY,
+  SOCIAL,
+  SHARED,
+  SETTINGS,
+];
 
 /**
  * The desktop rail gives the four daily destinations the most weight and
@@ -100,7 +120,7 @@ export const DOCK: WorkbenchTile[] = [OVERVIEW, CREATE, CHAT, TIMELINE, SOCIAL, 
  * never competes with the work itself.
  */
 export const RAIL_GROUPS: Array<{ id: string; label: string; items: WorkbenchTile[] }> = [
-  { id: 'daily', label: '日常', items: [OVERVIEW, CREATE, CHAT, TIMELINE] },
+  { id: 'daily', label: '日常', items: [OVERVIEW, CREATE, CHAT, TIMELINE, CURSOR_MEMORY] },
   { id: 'connect', label: '连接', items: [SOCIAL, SHARED] },
 ];
 

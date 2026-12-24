@@ -441,12 +441,14 @@ async function run() {
     return {
       aside: document.querySelectorAll('[data-shell-nav]').length,
       links: document.querySelectorAll('[data-shell-nav] nav a').length,
+      cursorMemory: Boolean(document.querySelector('[data-shell-nav] a[href="/studio/cursor-memory"]')),
       railVisible: Boolean(box && box.width > 200 && box.right <= window.innerWidth + 1),
       header: Boolean(document.querySelector('header')),
     };
   });
   check('桌面侧栏存在且在视口内', nav.aside === 1 && nav.railVisible, `aside=${nav.aside}`);
-  check('侧栏有七个入口', nav.links === 7, `links=${nav.links}`);
+  check('侧栏有八个入口', nav.links === 8, `links=${nav.links}`);
+  check('日常导航包含光标记忆', nav.cursorMemory);
   check('顶部栏存在', nav.header);
   await page.screenshot({ path: path.join(shots, '02-workspace.png') });
 
@@ -540,6 +542,7 @@ async function run() {
   const railTargets = [
     ['创作', '/studio/create', '创作'],
     ['对话', '/studio/chat', '对话'],
+    ['光标记忆', '/studio/cursor-memory', '光标记忆'],
     ['社交', '/studio/social', '协作与社交'],
     ['设置', '/studio/settings', '设置'],
   ];
@@ -560,7 +563,7 @@ async function run() {
     );
     railClicks += 1;
   }
-  check('桌面侧栏点击跳转', railClicks === 4, `ok=${railClicks}`);
+  check('桌面侧栏点击跳转', railClicks === 5, `ok=${railClicks}`);
 
   // Returning to the overview must stay inside /studio; it must not load the
   // homepage just to show its boot skeleton again.
@@ -603,9 +606,16 @@ async function run() {
     logoutButtons: document.querySelectorAll('button[aria-label="退出登录"]').length,
     paletteCurrentCopy: document.body.innerText.includes('当前使用'),
     paletteSwitchCopy: document.body.innerText.includes('切换后立即生效并保存在这台设备'),
+    cursorSettings: Boolean(document.getElementById('cursor')),
+    cursorPageLink: document.querySelectorAll('a[href="/studio/cursor-memory"]').length,
   }));
   check('设置页右上角不重复显示模型评测按钮', settingsCleanup.folderEvalLinks === 1, `links=${settingsCleanup.folderEvalLinks}`);
   check('工作台只保留一个退出登录按钮', settingsCleanup.logoutButtons === 1, `buttons=${settingsCleanup.logoutButtons}`);
+  check(
+    '设置页提供 AI 光标设置与记忆入口',
+    settingsCleanup.cursorSettings && settingsCleanup.cursorPageLink > 0,
+    JSON.stringify({ cursor: settingsCleanup.cursorSettings, memoryLinks: settingsCleanup.cursorPageLink }),
+  );
   check(
     '设置页不再显示色卡当前使用小字',
     !settingsCleanup.paletteCurrentCopy && !settingsCleanup.paletteSwitchCopy,

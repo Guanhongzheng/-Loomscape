@@ -26,6 +26,7 @@ import {
   Info,
   KeyRound,
   Loader2,
+  MousePointer2,
   Palette,
   Pencil,
   Pin,
@@ -47,6 +48,7 @@ import { Segmented, Switch } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { EnginePanel } from '@/components/studio/engine-panel';
+import { CursorSettingsPanel } from '@/components/studio/cursor-settings-panel';
 import { SchedulingCard } from '@/components/studio/scheduling-card';
 import { VaultPanel } from '@/components/studio/vault-panel';
 import { PalettePicker } from '@/components/palette/palette-picker';
@@ -143,6 +145,12 @@ const SETTINGS_GROUPS = [
     items: [{ id: 'appearance', label: '色卡' }],
   },
   {
+    title: 'AI 光标',
+    description: '光标模式、记忆与快捷操作',
+    icon: MousePointer2,
+    items: [{ id: 'cursor', label: '光标设置' }],
+  },
+  {
     title: '本机模式',
     description: '停用外部 AI 与云端社交',
     icon: ShieldCheck,
@@ -195,6 +203,7 @@ const SETTINGS_SECTION_IDS = SETTINGS_GROUPS.flatMap((group) =>
 
 const SETTING_ITEM_ICONS: Record<string, LucideIcon> = {
   appearance: Palette,
+  cursor: MousePointer2,
   'local-mode': ShieldOff,
   engine: Cpu,
   models: HardDrive,
@@ -678,6 +687,21 @@ export default function SettingsPage() {
             className="scroll-mt-6"
           >
             <PalettePicker />
+          </Panel>
+        </SettingsGroup>
+
+        <SettingsGroup
+          icon={MousePointer2}
+          title="AI 光标"
+          description="光标模式、记忆与快捷操作"
+        >
+          <Panel
+            id="cursor"
+            title="光标设置"
+            hint="控制 AI 光标的启动方式与最近任务记忆"
+            className="scroll-mt-6"
+          >
+            <CursorSettingsPanel />
           </Panel>
         </SettingsGroup>
 

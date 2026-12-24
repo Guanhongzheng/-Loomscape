@@ -9,6 +9,14 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-24',
+    items: [
+      { kind: 'new', text: '日常导航新增「光标记忆」，可查看 AI 光标最近任务与页面路径' },
+      { kind: 'new', text: '设置新增 AI 光标设置，可切换自动/开启/关闭并管理记忆' },
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-23',
     items: [

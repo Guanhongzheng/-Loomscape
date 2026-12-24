@@ -2,6 +2,7 @@ import type { CursorAction } from './actions';
 
 const KEY = 'loomscape:cursor-memory:v1';
 const MAX_ENTRIES = 8;
+export const CURSOR_MEMORY_EVENT = 'loomscape:cursor-memory';
 
 export type CursorMemoryEntry = {
   task: string;
@@ -55,6 +56,9 @@ function storeCursorTask(task: string, actions: string[], path: string): CursorM
   try {
     const next = [entry, ...readRaw().filter((row) => row.task !== clean)].slice(0, MAX_ENTRIES);
     localStorage.setItem(KEY, JSON.stringify(next));
+    if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+      window.dispatchEvent(new Event(CURSOR_MEMORY_EVENT));
+    }
     return entry;
   } catch {
     return null;
@@ -80,5 +84,8 @@ export function clearCursorMemory() {
     localStorage.removeItem(KEY);
   } catch {
     // storage may be blocked; nothing else to clear
+  }
+  if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+    window.dispatchEvent(new Event(CURSOR_MEMORY_EVENT));
   }
 }

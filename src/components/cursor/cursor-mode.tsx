@@ -22,6 +22,12 @@ import { runCursorActions, type CursorExecutionContext } from '@/lib/cursor/regi
 import { GEMMA_CURSOR_MODEL_ID, loadCursorGemma, planWithCursorModel } from '@/lib/cursor/home-model';
 import { localPlanFor } from '@/lib/cursor/local-plan';
 import {
+  CURSOR_MODE_EVENT,
+  readCursorModePreference,
+  writeCursorModePreference,
+  type CursorModePreference,
+} from '@/lib/cursor/prefs';
+import {
   cursorMemoryCount,
   cursorMemoryLines,
   readCursorMemory,
@@ -84,8 +90,6 @@ import { CursorAuthGate } from './auth-gate';
 import { CursorContextDesk } from './context-desk';
 import { CursorModelControl } from './model-control';
 import { AuthDialog } from '@/components/intro/auth-dialog';
-
-const MODE_KEY = 'loom:cursor-mode';
 
 type Shape = 'arrow' | 'text' | 'hand';
 type Activity = 'idle' | 'planning' | 'executing' | 'success' | 'error';
@@ -392,8 +396,8 @@ export function CursorMode() {
 
   useEffect(() => {
     const fine = window.matchMedia('(pointer: fine)').matches;
-    const stored = window.localStorage.getItem(MODE_KEY);
-    const next = stored === 'off' ? false : stored === 'ai' ? true : fine;
+    const preference = readCursorModePreference();
+    const next = preference === 'off' ? false : preference === 'ai' ? true : fine;
     setFinePointer(fine);
     setEnabled(next);
     enabledRef.current = next;
@@ -503,7 +507,7 @@ export function CursorMode() {
   const disableMode = useCallback(() => {
     setEnabled(false);
     enabledRef.current = false;
-    window.localStorage.setItem(MODE_KEY, 'off');
+    writeCursorModePreference('off');
     closeMenu();
     clearHighlight();
     setHint(false);
@@ -516,9 +520,36 @@ export function CursorMode() {
     }
     setEnabled(true);
     enabledRef.current = true;
-    window.localStorage.setItem(MODE_KEY, 'ai');
+    writeCursorModePreference('ai');
     setHint(true);
   }, [finePointer, openMenuAt]);
+
+  useEffect(() => {
+    const onModeChange = (event: Event) => {
+      const mode = (event as CustomEvent<CursorModePreference>).detail;
+      if (mode === 'off') {
+        if (enabledRef.current) disableMode();
+        return;
+      }
+      if (mode === 'ai') {
+        if (!enabledRef.current) enableMode();
+        return;
+      }
+      const fine = window.matchMedia('(pointer: fine)').matches;
+      setFinePointer(fine);
+      setEnabled(fine);
+      enabledRef.current = fine;
+      if (fine) {
+        setHint(true);
+      } else {
+        closeMenu();
+        clearHighlight();
+        setHint(false);
+      }
+    };
+    window.addEventListener(CURSOR_MODE_EVENT, onModeChange);
+    return () => window.removeEventListener(CURSOR_MODE_EVENT, onModeChange);
+  }, [clearHighlight, closeMenu, disableMode, enableMode]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);

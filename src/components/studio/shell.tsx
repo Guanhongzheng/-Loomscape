@@ -179,7 +179,8 @@ export function StudioShell({
     (item) =>
       item.href === '/studio/social' ||
       item.href === '/studio/shared' ||
-      item.href === '/studio/settings',
+      item.href === '/studio/settings' ||
+      item.href === '/studio/cursor-memory',
   );
   const displayTitle = pageTitle || current?.title || '总览';
   const exitToHome = async () => {
