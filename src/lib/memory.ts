@@ -1176,7 +1176,7 @@ export async function upsertMemoryCards(
   });
 
   const pending = work.filter((item) => item.needsVector);
-  let vectors: number[][] = [];
+  const vectors: number[][] = [];
   if (pending.length) {
     try {
       for (let start = 0; start < pending.length; start += EMBED_BATCH) {
@@ -1291,7 +1291,7 @@ export async function backfillDocumentCards(owner: string): Promise<CardBackfill
     return { entry, text: `${entry.title}：${summarizeText(body)}` };
   });
 
-  let vectors: number[][] = [];
+  const vectors: number[][] = [];
   try {
     for (let start = 0; start < pending.length; start += EMBED_BATCH) {
       const encoded = await vectorize(

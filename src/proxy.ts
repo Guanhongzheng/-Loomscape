@@ -14,7 +14,7 @@ import { PREFERENCE_COOKIE, readPreferences } from './lib/preferences';
  * the request header to stamp its own bootstrap scripts; without that the
  * inline runtime is blocked and nothing hydrates.
  */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const isDev = process.env.NODE_ENV === 'development';
   // Supabase Realtime uses a WebSocket, which `https:` in connect-src does not

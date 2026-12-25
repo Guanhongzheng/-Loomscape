@@ -98,7 +98,10 @@ export function notifyCursorHandoff() {
  */
 export function useCursorHandoff(tab: CursorHandoffTab, onHandoff: (handoff: CursorHandoff) => void) {
   const handler = useRef(onHandoff);
-  handler.current = onHandoff;
+
+  useEffect(() => {
+    handler.current = onHandoff;
+  }, [onHandoff]);
 
   useEffect(() => {
     const run = () => {

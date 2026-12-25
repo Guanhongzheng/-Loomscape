@@ -193,7 +193,10 @@ export default function TextWorkbench() {
     onError: (err) => toast(err.message, 'error'),
   });
   const setMessagesRef = useRef(setMessages);
-  setMessagesRef.current = setMessages;
+
+  useEffect(() => {
+    setMessagesRef.current = setMessages;
+  }, [setMessages]);
 
   useEffect(() => {
     void loadEngines();

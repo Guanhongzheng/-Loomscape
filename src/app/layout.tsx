@@ -49,8 +49,8 @@ export const metadata: Metadata = {
   },
 };
 
-export function generateViewport(): Viewport {
-  const paletteId = resolvePaletteId(cookies().get(PALETTE_COOKIE)?.value);
+export async function generateViewport(): Promise<Viewport> {
+  const paletteId = resolvePaletteId((await cookies()).get(PALETTE_COOKIE)?.value);
   return {
     themeColor: tripletToHex(paletteById(paletteId).night.bg),
     width: 'device-width',
@@ -129,12 +129,16 @@ const DEV_SW_CLEANUP = `
 })();
 `;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const requestHeaders = await headers();
+  const requestCookies = await cookies();
   const nonce =
-    process.env.NODE_ENV === 'development' ? headers().get('x-nonce') ?? undefined : undefined;
-  const paletteId = resolvePaletteId(cookies().get(PALETTE_COOKIE)?.value);
+    process.env.NODE_ENV === 'development'
+      ? requestHeaders.get('x-nonce') ?? undefined
+      : undefined;
+  const paletteId = resolvePaletteId(requestCookies.get(PALETTE_COOKIE)?.value);
   const paletteStyle = paletteVars(paletteById(paletteId)) as CSSProperties;
-  const preferences = readPreferences(cookies().get(PREFERENCE_COOKIE)?.value);
+  const preferences = readPreferences(requestCookies.get(PREFERENCE_COOKIE)?.value);
 
   return (
     <html

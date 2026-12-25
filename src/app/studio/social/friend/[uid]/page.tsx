@@ -1,5 +1,6 @@
 import { FriendSpace } from '@/components/studio/friend-space';
 
-export default function FriendSpacePage({ params }: { params: { uid: string } }) {
-  return <FriendSpace uid={decodeURIComponent(params.uid)} />;
+export default async function FriendSpacePage({ params }: { params: Promise<{ uid: string }> }) {
+  const { uid } = await params;
+  return <FriendSpace uid={decodeURIComponent(uid)} />;
 }

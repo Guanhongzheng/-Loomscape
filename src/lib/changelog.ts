@@ -9,6 +9,14 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.15.0',
+    date: '2026-12-25',
+    items: [
+      { kind: 'refactor', text: '升级 Next.js 16、React 19 与 ESLint 9 工具链，构建改用 webpack 兼容既有模型运行时配置' },
+      { kind: 'fix', text: '适配 Next.js 16 的异步 cookies/headers、异步页面参数与 proxy 约定' },
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-12-25',
     items: [

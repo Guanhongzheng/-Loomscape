@@ -21,7 +21,7 @@ const nextConfig = {
    */
   async headers() {
     /**
-     * The CSP itself lives in middleware, because a nonce has to be generated
+     * The CSP itself lives in proxy.ts, because a nonce has to be generated
      * per request. Everything here is static and can be answered once.
      */
     return [

@@ -30,7 +30,7 @@ export function Transcript({
   turns: Turn[];
   busy: boolean;
   error?: Error;
-  bottomRef: React.RefObject<HTMLDivElement>;
+  bottomRef: React.RefObject<HTMLDivElement | null>;
   onSuggestion: (text: string) => void;
 }) {
   return (

@@ -12,6 +12,12 @@ import { cn } from '@/lib/cn';
 
 type Clip = { id: string; from: number; to: number };
 
+let clipSequence = 0;
+function nextClipId(suffix = ''): string {
+  clipSequence += 1;
+  return `clip_${clipSequence}${suffix}`;
+}
+
 function clock(value: number): string {
   const safe = Number.isFinite(value) ? Math.max(value, 0) : 0;
   const minutes = Math.floor(safe / 60);
@@ -49,7 +55,7 @@ export default function VideoWorkbench() {
     probe.src = url;
     probe.onloadedmetadata = () => {
       const duration = Number.isFinite(probe.duration) ? probe.duration : 0;
-      const id = `clip_${Date.now()}`;
+      const id = nextClipId();
       setSource({ url, name: file.name, duration });
       setClips([{ id, from: 0, to: duration }]);
       setActiveId(id);
@@ -75,7 +81,7 @@ export default function VideoWorkbench() {
       return;
     }
     const left: Clip = { ...active, to: position };
-    const right: Clip = { id: `clip_${Date.now()}_b`, from: position, to: active.to };
+    const right: Clip = { id: nextClipId('_b'), from: position, to: active.to };
     setClips((rows) => rows.flatMap((row) => (row.id === active.id ? [left, right] : [row])));
     setActiveId(right.id);
   };
