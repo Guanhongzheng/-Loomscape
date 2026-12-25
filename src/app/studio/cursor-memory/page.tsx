@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonLink } from '@/components/ui/button-link';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
+import { useAuth } from '@/lib/auth';
 import {
   CURSOR_MEMORY_EVENT,
   clearCursorMemory,
@@ -40,6 +41,7 @@ function actionLabel(action: string): string {
 }
 
 export default function CursorMemoryPage() {
+  const authId = useAuth((state) => state.user?.id);
   const [entries, setEntries] = useState<CursorMemoryEntry[]>([]);
 
   const sync = useCallback(() => {
@@ -50,7 +52,7 @@ export default function CursorMemoryPage() {
     sync();
     window.addEventListener(CURSOR_MEMORY_EVENT, sync);
     return () => window.removeEventListener(CURSOR_MEMORY_EVENT, sync);
-  }, [sync]);
+  }, [sync, authId]);
 
   const clear = async () => {
     const ok = await confirmDialog({

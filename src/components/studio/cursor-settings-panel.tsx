@@ -7,6 +7,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { Segmented } from '@/components/ui/controls';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
+import { useAuth } from '@/lib/auth';
 import {
   CURSOR_MEMORY_EVENT,
   clearCursorMemory,
@@ -26,6 +27,7 @@ const MODE_OPTIONS: Array<{ value: CursorModePreference; label: string }> = [
 ];
 
 export function CursorSettingsPanel() {
+  const authId = useAuth((state) => state.user?.id);
   const [mode, setMode] = useState<CursorModePreference>('auto');
   const [count, setCount] = useState(0);
 
@@ -42,7 +44,7 @@ export function CursorSettingsPanel() {
       window.removeEventListener(CURSOR_MODE_EVENT, sync);
       window.removeEventListener(CURSOR_MEMORY_EVENT, sync);
     };
-  }, [sync]);
+  }, [sync, authId]);
 
   const changeMode = (next: CursorModePreference) => {
     writeCursorModePreference(next);

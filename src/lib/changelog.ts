@@ -12,9 +12,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: '0.16.0',
     date: '2026-12-25',
     items: [
-      { kind: 'refactor', text: '升级 AI SDK 7、Zod 4 与 Zustand 5，运行环境要求 Node 22 以上' },
+      { kind: 'refactor', text: '升级 AI SDK 7、Zod 4、Zustand 5、Vitest 5 与 Vite 8，运行环境要求 Node 22.12 以上' },
       { kind: 'fix', text: '聊天客户端迁移到 UIMessage 与 DefaultChatTransport，消息正文改由 parts 承载' },
       { kind: 'fix', text: '聊天服务端改用 UI 消息流、inputSchema 与 stopWhen，OpenAI 兼容端点走 chat completions' },
+      { kind: 'fix', text: '依赖审计清零，CI 增加生产与开发依赖审计步骤' },
+      { kind: 'fix', text: '光标记忆按本机身份隔离，切换账号不再混用最近任务' },
     ],
   },
   {

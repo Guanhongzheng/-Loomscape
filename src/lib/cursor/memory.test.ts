@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuth } from '@/lib/auth';
 import {
   clearCursorMemory,
   cursorMemoryCount,
@@ -21,13 +22,15 @@ const localStorageStub = {
 
 beforeEach(() => {
   store.clear();
+  useAuth.setState({ user: null });
   vi.stubGlobal('window', {});
   vi.stubGlobal('localStorage', localStorageStub);
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   clearCursorMemory();
+  useAuth.setState({ user: null });
+  vi.unstubAllGlobals();
 });
 
 describe('cursor memory', () => {
@@ -60,5 +63,19 @@ describe('cursor memory', () => {
     expect(cursorMemoryCount()).toBe(2);
     expect(readCursorMemory()[0].task).toBe('旧任务旧任务');
     expect(cursorMemoryLines()).toHaveLength(2);
+  });
+
+  it('isolates memories by browser identity', () => {
+    useAuth.setState({ user: { id: 'usr_a' } as never });
+    rememberCursorTask('A 的任务', [{ action: 'askPage' }]);
+    expect(readCursorMemory()).toHaveLength(1);
+
+    useAuth.setState({ user: { id: 'usr_b' } as never });
+    expect(readCursorMemory()).toHaveLength(0);
+    rememberCursorTask('B 的任务', [{ action: 'askPage' }]);
+    expect(readCursorMemory()[0].task).toBe('B 的任务');
+
+    useAuth.setState({ user: { id: 'usr_a' } as never });
+    expect(readCursorMemory()[0].task).toBe('A 的任务');
   });
 });
