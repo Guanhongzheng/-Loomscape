@@ -9,6 +9,15 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.17.1',
+    date: '2026-12-26',
+    items: [
+      { kind: 'fix', text: '修复 IPv4-mapped 地址校验误判导致的「不允许访问内网地址」，公网 API 恢复可用' },
+      { kind: 'fix', text: '模型与连接的服务商按来源分组、标记默认项，模型支持常用列表与自定义 ID' },
+      { kind: 'new', text: '新增 ALLOW_PRIVATE_UPSTREAM，用于受信任部署连接本机/局域网模型' },
+    ],
+  },
+  {
     version: '0.17.0',
     date: '2026-12-25',
     items: [

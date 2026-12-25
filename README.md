@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.17.0`
+- 版本：`0.17.1`
 - 许可证：MIT
 
 ## 功能
@@ -113,7 +113,7 @@ npm start
 ## 安全与部署
 
 - API 路由只接受同源请求，并默认按客户端 IP 限流（60 次/分钟）；多实例部署需要把限流状态放到共享存储。
-- 上游端点默认必须使用 HTTPS，服务端会解析 DNS、拒绝私网/保留地址，并拒绝重定向；可信内网探针可用 `ALLOW_INSECURE_UPSTREAM=1` 显式放开 HTTP。
+- 上游端点默认必须使用 HTTPS，服务端会解析 DNS、拒绝私网/保留地址，并拒绝重定向；可信内网探针可用 `ALLOW_INSECURE_UPSTREAM=1` 显式放开 HTTP。连接本机或局域网模型（例如 Ollama、LM Studio）时，需要在 `.env.local` 设置 `ALLOW_PRIVATE_UPSTREAM=1`。
 - 生产环境使用服务器默认 Key 需要云端登录；浏览器自己的 Key 仍可直接使用。
 - `/api/mcp` 只暴露纯函数工具，不读取作品、记忆或会话；公网部署前仍建议限制访问来源。
 

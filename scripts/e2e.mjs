@@ -630,10 +630,10 @@ async function run() {
   const visionDefaults = await page.evaluate(() => {
     const panel = document.querySelector('#endpoint-panel-vision');
     const selects = panel ? Array.from(panel.querySelectorAll('select')) : [];
-    const inputs = panel ? Array.from(panel.querySelectorAll('input')) : [];
     return {
-      preset: selects[0]?.value ?? '',
-      model: inputs.find((input) => input.getAttribute('list') === 'models-vision')?.value ?? '',
+      preset:
+        selects.find((select) => select.getAttribute('aria-label') === '选择服务商')?.value ?? '',
+      model: selects.find((select) => select.getAttribute('aria-label') === '选择模型')?.value ?? '',
     };
   });
   check(

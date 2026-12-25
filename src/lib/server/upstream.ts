@@ -26,6 +26,10 @@ const PRIVATE_HOSTS: RegExp[] = [
   /\.internal$/i,
 ];
 
+function allowPrivateUpstream(): boolean {
+  return process.env.ALLOW_PRIVATE_UPSTREAM === '1';
+}
+
 function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return PRIVATE_HOSTS.some((pattern) => pattern.test(host));
@@ -49,7 +53,7 @@ export function assertPublicUrl(raw: string): URL {
     throw new Error('只支持 http/https 协议');
   }
 
-  if (isPrivateHost(url.hostname)) {
+  if (isPrivateHost(url.hostname) && !allowPrivateUpstream()) {
     throw new Error('不允许访问内网地址');
   }
 
@@ -78,7 +82,6 @@ for (const [network, prefix] of [
 for (const [network, prefix] of [
   ['::', 128],
   ['::1', 128],
-  ['::ffff:0:0', 96],
   ['2001:db8::', 32],
   ['fc00::', 7],
   ['fe80::', 10],
@@ -86,12 +89,21 @@ for (const [network, prefix] of [
 ] as const) {
   PRIVATE_ADDRESSES.addSubnet(network, prefix, 'ipv6');
 }
+// Node checks IPv4 through its IPv4-mapped IPv6 form. Keeping mapped ranges
+// in the same BlockList makes every public IPv4 match, so maintain a separate
+// list that is only consulted for IPv6 lookups.
+const MAPPED_ADDRESSES = new BlockList();
+MAPPED_ADDRESSES.addSubnet('::ffff:0:0', 96, 'ipv6');
 
 function isPrivateAddress(address: string): boolean {
   const clean = address.replace(/^\[|\]$/g, '');
   const family = isIP(clean);
   if (family === 4) return PRIVATE_ADDRESSES.check(clean, 'ipv4');
-  if (family === 6) return PRIVATE_ADDRESSES.check(clean, 'ipv6');
+  if (family === 6) {
+    return (
+      PRIVATE_ADDRESSES.check(clean, 'ipv6') || MAPPED_ADDRESSES.check(clean, 'ipv6')
+    );
+  }
   return true;
 }
 
@@ -113,7 +125,9 @@ export async function assertPublicUrlResolved(raw: string): Promise<URL> {
 
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(hostname)) {
-    if (isPrivateAddress(hostname)) throw new Error('不允许访问内网地址');
+    if (!allowPrivateUpstream() && isPrivateAddress(hostname)) {
+      throw new Error('不允许访问内网地址');
+    }
     return url;
   }
 
@@ -123,7 +137,10 @@ export async function assertPublicUrlResolved(raw: string): Promise<URL> {
   } catch {
     throw new Error('无法解析上游主机');
   }
-  if (addresses.length === 0 || addresses.some((row) => isPrivateAddress(row.address))) {
+  if (
+    !allowPrivateUpstream() &&
+    (addresses.length === 0 || addresses.some((row) => isPrivateAddress(row.address)))
+  ) {
     throw new Error('不允许访问内网地址');
   }
   return url;

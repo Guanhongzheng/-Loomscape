@@ -43,11 +43,12 @@ import { useMagneticMotion } from '@/components/ui/magnetic';
 import { InPlaceExpand } from '@/components/ui/in-place-expand';
 import { NavActivePill } from '@/components/ui/nav-active-pill';
 import { SpotlightRing } from '@/components/ui/spotlight';
-import { Input, Select, Textarea } from '@/components/ui/field';
+import { Input, Textarea } from '@/components/ui/field';
 import { Segmented, Switch } from '@/components/ui/controls';
 import { Dialog } from '@/components/ui/dialog';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { EnginePanel } from '@/components/studio/engine-panel';
+import { ModelPicker, ProviderNote, ProviderSelect } from '@/components/studio/endpoint-pickers';
 import { CursorSettingsPanel } from '@/components/studio/cursor-settings-panel';
 import { SchedulingCard } from '@/components/studio/scheduling-card';
 import { VaultPanel } from '@/components/studio/vault-panel';
@@ -746,7 +747,8 @@ export default function SettingsPage() {
                   >
                     <span className="w-10 shrink-0 text-section text-ink/90">{channel.title}</span>
                     <span className="min-w-0 flex-1 truncate text-meta text-muted/80">
-                      {channel.note}
+                      {preset?.label ?? channel.note}
+                      {draft.model ? ` · ${draft.model}` : ''}
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted/80">
                       <span
@@ -768,34 +770,23 @@ export default function SettingsPage() {
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
                           <label className="mb-1.5 block text-meta text-muted">服务商</label>
-                          <Select
+                          <ProviderSelect
+                            channel={channel.id}
                             value={draft.preset}
-                            onChange={(event) => applyPreset(channel.id, event.target.value)}
-                            className="h-9 text-small"
-                          >
-                            {PRESETS[channel.id].map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.label}
-                              </option>
-                            ))}
-                          </Select>
+                            onChange={(presetId) => applyPreset(channel.id, presetId)}
+                          />
+                          <ProviderNote channel={channel.id} presetId={draft.preset} />
                         </div>
 
                         <div>
                           <label className="mb-1.5 block text-meta text-muted">模型</label>
-                          <Input
+                          <ModelPicker
+                            key={`${channel.id}:${draft.preset}`}
+                            models={preset?.models ?? []}
                             value={draft.model}
-                            onChange={(event) => update(channel.id, { model: event.target.value })}
+                            onChange={(model) => update(channel.id, { model })}
                             placeholder={preset?.models[0] ?? 'model-id'}
-                            className="h-9 font-mono text-small"
-                            list={`models-${channel.id}`}
-                            spellCheck={false}
                           />
-                          <datalist id={`models-${channel.id}`}>
-                            {(preset?.models ?? []).map((model) => (
-                              <option key={model} value={model} />
-                            ))}
-                          </datalist>
                         </div>
 
                         <div>
@@ -851,7 +842,7 @@ export default function SettingsPage() {
 
           <p className="mt-4 text-meta leading-relaxed text-muted/70">
             浏览器填写的 Key 只存在本机 IndexedDB；留空时由服务器默认 Key 代发。请求经 /api/chat 转发时密钥只存在于内存，不落盘、不写日志。
-            每次转发都会校验目标地址，内网与回环地址会被拒绝。
+            每次转发都会校验目标地址；默认拒绝内网与回环地址，连接本机/内网模型需在 .env.local 设置 ALLOW_PRIVATE_UPSTREAM=1。
           </p>
         </Panel>
 

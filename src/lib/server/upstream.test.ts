@@ -20,6 +20,8 @@ afterEach(() => {
   delete process.env.OPENAI_API_KEY;
   delete process.env.OPENAI_BASE_URL;
   delete process.env.OPENAI_MODEL;
+  delete process.env.ALLOW_INSECURE_UPSTREAM;
+  delete process.env.ALLOW_PRIVATE_UPSTREAM;
 });
 
 describe('originAllowed', () => {
@@ -113,5 +115,24 @@ describe('assertPublicUrl', () => {
     await expect(assertPublicUrlResolved('http://api.example.com/v1')).rejects.toThrow(/HTTPS/);
     await expect(assertPublicUrlResolved('https://127.0.0.1/v1')).rejects.toThrow(/内网/);
     await expect(assertPublicUrlResolved('https://[::1]/v1')).rejects.toThrow(/内网/);
+  });
+
+  it('does not treat public IPv4 addresses as private', async () => {
+    await expect(assertPublicUrlResolved('https://1.1.1.1/v1')).resolves.toBeInstanceOf(URL);
+    await expect(assertPublicUrlResolved('https://128.242.245.157/v1')).resolves.toBeInstanceOf(URL);
+  });
+
+  it('still rejects IPv4-mapped loopback addresses', async () => {
+    await expect(assertPublicUrlResolved('https://[::ffff:127.0.0.1]/v1')).rejects.toThrow(
+      /内网/,
+    );
+  });
+
+  it('can opt in to local model servers for a trusted deployment', async () => {
+    process.env.ALLOW_PRIVATE_UPSTREAM = '1';
+    await expect(assertPublicUrlResolved('https://127.0.0.1/v1')).resolves.toBeInstanceOf(URL);
+    await expect(assertPublicUrlResolved('https://192.168.1.20/v1')).resolves.toBeInstanceOf(
+      URL,
+    );
   });
 });

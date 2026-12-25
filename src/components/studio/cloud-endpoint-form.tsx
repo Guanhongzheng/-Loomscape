@@ -2,9 +2,10 @@
 
 import { Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { Input } from '@/components/ui/field';
 import { PRESETS, type Endpoint } from '@/lib/providers';
 import type { ProviderKeyStatus } from '@/lib/api';
+import { ModelPicker, ProviderNote, ProviderSelect } from '@/components/studio/endpoint-pickers';
 
 const fieldLabel = 'mb-1.5 block text-meta text-muted';
 
@@ -40,10 +41,11 @@ export function CloudEndpointForm({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div>
           <label className={fieldLabel}>服务商</label>
-          <Select
+          <ProviderSelect
+            channel="text"
             value={draft.preset}
-            onChange={(event) => {
-              const next = PRESETS.text.find((item) => item.id === event.target.value);
+            onChange={(presetId) => {
+              const next = PRESETS.text.find((item) => item.id === presetId);
               if (!next) return;
               patch({
                 preset: next.id,
@@ -53,39 +55,19 @@ export function CloudEndpointForm({
                 model: next.models[0] ?? draft.model,
               });
             }}
-            className="h-9 text-small"
-          >
-            {PRESETS.text.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
+          />
+          <ProviderNote channel="text" presetId={draft.preset} />
         </div>
 
         <div>
           <label className={fieldLabel}>模型</label>
-          {preset && preset.models.length > 0 ? (
-            <Select
-              value={preset.models.includes(draft.model) ? draft.model : preset.models[0]}
-              onChange={(event) => patch({ model: event.target.value })}
-              className="h-9 text-small"
-            >
-              {preset.models.map((model) => (
-                <option key={model} value={model}>
-                  {model}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <Input
-              value={draft.model}
-              onChange={(event) => patch({ model: event.target.value })}
-              placeholder="model-id"
-              className="h-9 font-mono text-small"
-              spellCheck={false}
-            />
-          )}
+          <ModelPicker
+            key={`text:${draft.preset}`}
+            models={preset?.models ?? []}
+            value={draft.model}
+            onChange={(model) => patch({ model })}
+            placeholder="model-id"
+          />
         </div>
 
         <div>
