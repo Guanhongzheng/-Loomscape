@@ -9,6 +9,16 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.17.0',
+    date: '2026-12-25',
+    items: [
+      { kind: 'new', text: 'AI 光标新增统一命令注册表、命令面板与当前页快捷入口' },
+      { kind: 'new', text: '光标交接总线支持队列，声音、视频、文本、图像、故事板和对话可连续带入上下文' },
+      { kind: 'new', text: '新增图片上下文动作：看图解释、提取文字、加入对话，以及文本转配音、做视频' },
+      { kind: 'new', text: '新增光标快捷键：Alt+Shift+P 命令面板、M 记忆、Z 撤销、. 重复上次、H 快捷键提示' },
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-25',
     items: [

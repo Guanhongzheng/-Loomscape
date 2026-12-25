@@ -5,6 +5,7 @@ import { enforceRateLimit } from '@/lib/server/rate-limit';
 import { serverKeyAccessAllowed } from '@/lib/server/request-auth';
 import { buildLanguageModel } from '@/lib/server/model';
 import { sanitiseCursorPlan } from '@/lib/cursor/actions';
+import { cursorCommandGuide } from '@/lib/cursor/commands';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -118,6 +119,8 @@ export async function POST(request: NextRequest) {
     '- {"action":"fill","target":"controls 中真实存在的输入框名称","value":"要填入的内容"}',
     '- {"action":"select","target":"controls 中真实存在的下拉框名称","value":"选项文字"}',
     '- {"action":"askPage"}',
+    '快捷命令（用户原话匹配时优先使用对应步骤）：',
+    cursorCommandGuide(),
     '规则：',
     '1. 最多 5 步；能一步完成不要拆成多步。',
     '2. 只能使用页面/工作台真实存在的入口；不确定就用 askPage。',

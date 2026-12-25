@@ -45,6 +45,17 @@ describe('cursor workbench handoff', () => {
     expect(consumeCursorHandoff('text')?.prompt).toBe('写给文本创作');
   });
 
+  it('queues different destinations and preserves order per tab', () => {
+    vi.stubGlobal('window', { sessionStorage: memoryStorage() });
+    writeCursorHandoff({ tab: 'chat', prompt: '第一段对话' });
+    writeCursorHandoff({ tab: 'voice', prompt: '朗读文稿' });
+    writeCursorHandoff({ tab: 'chat', prompt: '第二段对话' });
+    expect(consumeCursorHandoff('chat')?.prompt).toBe('第一段对话');
+    expect(consumeCursorHandoff('voice')?.prompt).toBe('朗读文稿');
+    expect(consumeCursorHandoff('chat')?.prompt).toBe('第二段对话');
+    expect(consumeCursorHandoff('chat')).toBeNull();
+  });
+
   it('drops images when the session storage quota is tight', () => {
     let first = true;
     const values = new Map<string, string>();

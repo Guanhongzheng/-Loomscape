@@ -22,6 +22,7 @@ import { describeCursorPlan, sanitiseCursorPlan, type CursorAction } from '@/lib
 import { runCursorActions, type CursorExecutionContext } from '@/lib/cursor/registry';
 import { GEMMA_CURSOR_MODEL_ID, loadCursorGemma, planWithCursorModel } from '@/lib/cursor/home-model';
 import { localPlanFor } from '@/lib/cursor/local-plan';
+import { matchCursorCommand, quickCursorCommands } from '@/lib/cursor/commands';
 import {
   CURSOR_MODE_EVENT,
   readCursorModePreference,
@@ -66,6 +67,7 @@ import {
   notifyCursorHandoff,
   writeCursorHandoff,
   type CursorHandoffImage,
+  type CursorHandoffTab,
 } from '@/lib/cursor/handoff';
 import { streamLocal } from '@/lib/local-runtime';
 import {
@@ -89,6 +91,7 @@ import { findModel, useEngines, useModelRuntime } from '@/lib/engines';
 import { CursorActionPreview, previewCopyText, type CursorPreview } from './action-preview';
 import { CursorAuthGate } from './auth-gate';
 import { CursorContextDesk } from './context-desk';
+import { CursorCommandPalette } from './command-palette';
 import { CursorModelControl } from './model-control';
 import { AuthDialog } from '@/components/intro/auth-dialog';
 
@@ -211,6 +214,7 @@ export function CursorMode() {
   const [enabled, setEnabled] = useState(false);
   const [finePointer, setFinePointer] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [positioned, setPositioned] = useState(false);
   const [anchor, setAnchor] = useState<Anchor>({ x: 0, y: 0 });
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0 });
@@ -298,6 +302,7 @@ export function CursorMode() {
           multiple: actionCapabilities.multiple,
         })
       : [];
+  const quickCommands = quickCursorCommands(pathname || '/');
   const targetLabel =
     actionCapabilities.flat.length === 0
       ? '等待选择目标'
@@ -325,6 +330,7 @@ export function CursorMode() {
   const enabledRef = useRef(false);
   const cursorModelLoadingRef = useRef(false);
   const menuOpenRef = useRef(false);
+  const paletteOpenRef = useRef(false);
   const selectedRef = useRef<HTMLElement | null>(null);
   const shakeRef = useRef(
     createShakeGate({
@@ -414,7 +420,8 @@ export function CursorMode() {
   useEffect(() => {
     enabledRef.current = enabled;
     menuOpenRef.current = menuOpen;
-  }, [enabled, menuOpen]);
+    paletteOpenRef.current = paletteOpen;
+  }, [enabled, menuOpen, paletteOpen]);
 
   const clearHighlight = useCallback(() => {
     window.clearTimeout(highlightTimerRef.current);
@@ -689,7 +696,7 @@ export function CursorMode() {
     setMemoryCount(cursorMemoryCount());
   };
 
-  const updateCapturedTarget = (targetId: string, text: string) => {
+  const updateCapturedTarget = useCallback((targetId: string, text: string) => {
     const next = {
       text,
       snippet: text.replace(/\s+/g, ' ').trim().slice(0, 110),
@@ -700,7 +707,7 @@ export function CursorMode() {
     setPinnedTargets((rows) =>
       rows.map((row) => (row.id === targetId ? { ...row, ...next } : row)),
     );
-  };
+  }, []);
 
   const generateContextText = async (
     action: CursorTextActionId,
@@ -936,6 +943,58 @@ export function CursorMode() {
       return;
     }
 
+    if (action === 'voice' || action === 'video') {
+      const textTargets = actionCapabilities.textTargets;
+      if (!textTargets.length) {
+        showStatus('还没有可用于交给创作工作台的文字上下文。', 'error');
+        return;
+      }
+      const prompt = buildContextBlock(textTargets, 4000);
+      navigateWithHandoff(action, `/studio/create?tab=${action}`, {
+        prompt,
+        title: `${CURSOR_CONTEXT_ACTIONS[action].label} · ${source}`.slice(0, 120),
+      });
+      recordContextAction(action, textTargets, instruction);
+      return;
+    }
+
+    if (action === 'image-explain' || action === 'extract' || action === 'chat') {
+      const images = actionCapabilities.images
+        .filter((target) => Boolean(target.src))
+        .slice(0, 4)
+        .map((target) => ({ name: target.label || '图片', url: target.src as string }));
+      if (action === 'chat' && !images.length) {
+        const textTargets = actionCapabilities.textTargets;
+        if (!textTargets.length) {
+          showStatus('当前上下文里没有可带入对话的内容。', 'error');
+          return;
+        }
+        navigateWithHandoff('chat', '/studio/chat', {
+          prompt: buildContextBlock(textTargets, 2000),
+        });
+        recordContextAction(action, textTargets, instruction);
+        return;
+      }
+      if (!images.length) {
+        showStatus('当前上下文里没有可用的图片。', 'error');
+        return;
+      }
+      const prompt =
+        action === 'image-explain'
+          ? '解释这张图片的主体、构图和可能用途，指出看不清的地方。'
+          : action === 'extract'
+            ? '提取图片中的全部可见文字，保留原有顺序；看不清的地方请标注，不要推测。'
+            : buildContextBlock(actionCapabilities.textTargets, 1200) ||
+              '结合这张图片继续对话。';
+      navigateWithHandoff('chat', '/studio/chat', { prompt, images });
+      recordContextAction(
+        action,
+        actionCapabilities.images.length ? actionCapabilities.images : actionTargets,
+        instruction,
+      );
+      return;
+    }
+
     showStatus('这个动作还不可用。', 'error');
   };
 
@@ -955,14 +1014,14 @@ export function CursorMode() {
     showToast('已应用到原文，可撤销');
   };
 
-  const undoLastEdit = () => {
+  const undoLastEdit = useCallback(() => {
     if (!undoState) return;
     undoTargetText(undoState);
     updateCapturedTarget(undoState.targetId, undoState.field.value);
     setUndoState(null);
     setPreview((current) => (current ? { ...current, applied: false } : current));
     showToast('已撤销上次改动');
-  };
+  }, [showToast, undoState, updateCapturedTarget]);
 
   const copyPreviewResult = async () => {
     if (!preview) return;
@@ -1017,7 +1076,7 @@ export function CursorMode() {
   };
 
   const navigateWithHandoff = (
-    tab: 'chat' | 'image' | 'story' | 'text',
+    tab: CursorHandoffTab,
     path: string,
     data: { prompt: string; title?: string; panels?: string[]; images?: CursorHandoffImage[] },
   ) => {
@@ -1118,11 +1177,14 @@ export function CursorMode() {
       if (/共享空间|共享/.test(target)) return goTo('/studio/shared', '打开共享空间');
       if (/社交|好友|群聊/.test(target)) return goTo('/studio/social', '打开协作与社交');
       if (/时间线/.test(target)) return goTo('/studio/timeline', '打开时间线');
+      if (/光标记忆|记忆/.test(target)) return goTo('/studio/cursor-memory', '打开光标记忆');
+      if (/个人资料|资料/.test(target)) return goTo('/studio/profile', '打开个人资料');
+      if (/模型评测|评测/.test(target)) return goTo('/studio/settings/eval', '打开模型评测');
       if (/对话|聊天/.test(target)) return goTo('/studio/chat', '打开对话');
       if (/工作台|沙盒/.test(target)) return goTo('/studio', '打开工作台');
       if (/首页|简介/.test(target)) return goTo('/', '回到首页');
       showStatus(
-        `还没有「${target.slice(0, 32)}」这个入口。试试文本、图像、视频、声音、社交、共享空间、时间线或工作台。`,
+        `还没有「${target.slice(0, 32)}」这个入口。试试文本、图像、视频、声音、社交、共享空间、时间线、光标记忆、个人资料或工作台。`,
         'error',
       );
       return undefined;
@@ -1364,6 +1426,11 @@ export function CursorMode() {
         askPage();
         return;
       }
+      const directCommand = matchCursorCommand(text);
+      if (directCommand) {
+        void executePlanSteps(directCommand.actions, directCommand.label);
+        return;
+      }
       const clickMatch = text.match(/^(?:点击|点一下|按下|按)\s*(.+)$/);
       if (clickMatch?.[1]) {
         const target = clickMatch[1].trim();
@@ -1438,6 +1505,7 @@ export function CursorMode() {
       askPage,
       closeMenu,
       disableMode,
+      executePlanSteps,
       highlightCommand,
       openTool,
       runModelCommand,
@@ -1810,6 +1878,23 @@ export function CursorMode() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (loginOpenRef.current) return;
+      if (paletteOpenRef.current) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setPaletteOpen(false);
+        }
+        return;
+      }
+      if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'p') {
+        event.preventDefault();
+        if (!hasIdentityRef.current) {
+          showToast('请先登录或选择访客身份后再使用 AI 光标。');
+          return;
+        }
+        closeMenu();
+        setPaletteOpen(true);
+        return;
+      }
       if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'c') {
         event.preventDefault();
         if (selectionModeRef.current) finishSelectionMode(false);
@@ -1855,6 +1940,29 @@ export function CursorMode() {
         );
         return;
       }
+      if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'm') {
+        event.preventDefault();
+        goTo('/studio/cursor-memory', '打开光标记忆');
+        return;
+      }
+      if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'z') {
+        event.preventDefault();
+        if (undoState) undoLastEdit();
+        else showToast('没有可撤销的光标改动');
+        return;
+      }
+      if (event.altKey && event.shiftKey && event.code === 'Period') {
+        event.preventDefault();
+        const last = recentTasks[0];
+        if (!last) showToast('还没有可重复的光标任务');
+        else runCommand(last.task);
+        return;
+      }
+      if (event.altKey && event.shiftKey && String(event.key).toLowerCase() === 'h') {
+        event.preventDefault();
+        showToast('K 菜单 · P 命令 · C 多选 · M 记忆 · Z 撤销 · . 重复上次');
+        return;
+      }
       if (selectionModeRef.current) {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -1891,8 +1999,14 @@ export function CursorMode() {
     disableMode,
     enableMode,
     finishSelectionMode,
+    goTo,
     openMenuAt,
     preview,
+    recentTasks,
+    runCommand,
+    showToast,
+    undoLastEdit,
+    undoState,
   ]);
 
   // Keep the menu inside the viewport. A resize observer covers expanding
@@ -2173,6 +2287,7 @@ export function CursorMode() {
                 current={currentTarget}
                 pinned={pinnedTargets}
                 actions={availableContextActions}
+                commands={quickCommands}
                 recent={recentTasks}
                 projects={recentProjects}
                 onPinCurrent={togglePinCurrent}
@@ -2181,6 +2296,7 @@ export function CursorMode() {
                 onSelectionMode={beginSelectionMode}
                 onProject={selectRecentProject}
                 onAction={(action) => void runContextAction(action)}
+                onCommand={(command) => void executePlanSteps(command.actions, command.label)}
                 onRecent={(task) => {
                   setCommand(task);
                   window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
@@ -2232,6 +2348,15 @@ export function CursorMode() {
           )}
         </div>
       ) : null}
+
+      <CursorCommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onCommand={(command) => {
+          setPaletteOpen(false);
+          void executePlanSteps(command.actions, command.label);
+        }}
+      />
 
       {selectionMode ? (
         <>

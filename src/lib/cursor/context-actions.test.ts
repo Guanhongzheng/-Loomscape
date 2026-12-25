@@ -95,7 +95,9 @@ describe('context action availability', () => {
       hasTable: false,
       multiple: false,
     });
-    expect(text).toEqual(expect.arrayContaining(['summarize', 'translate', 'rewrite', 'archive']));
+    expect(text).toEqual(
+      expect.arrayContaining(['summarize', 'translate', 'rewrite', 'archive', 'voice', 'video', 'chat']),
+    );
     expect(text).not.toContain('extract');
     expect(text).not.toContain('compare');
 
@@ -106,10 +108,10 @@ describe('context action availability', () => {
       hasTable: false,
       multiple: false,
     });
-    expect(image).toEqual(expect.arrayContaining(['archive']));
+    expect(image).toEqual(
+      expect.arrayContaining(['archive', 'image-explain', 'extract', 'chat']),
+    );
     expect(image).not.toContain('summarize');
-    expect(image).not.toContain('image-explain');
-    expect(image).not.toContain('extract');
   });
 
   it('replaces single archive with batch archive for multiple objects', () => {
@@ -153,6 +155,8 @@ describe('natural-language context intents', () => {
     'format',
     'storyboard',
     'image',
+    'voice',
+    'video',
     'chat',
     'archive',
     'compare',
@@ -175,6 +179,8 @@ describe('natural-language context intents', () => {
     expect(parseContextIntent('解释这张图', textActions)?.action).toBe('image-explain');
     expect(parseContextIntent('提取文字', textActions)?.action).toBe('extract');
     expect(parseContextIntent('加入对话', textActions)?.action).toBe('chat');
+    expect(parseContextIntent('转配音', textActions)?.action).toBe('voice');
+    expect(parseContextIntent('做成视频', textActions)?.action).toBe('video');
     expect(parseContextIntent('批量归档', textActions)?.action).toBe('batch-archive');
   });
 

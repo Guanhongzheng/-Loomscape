@@ -1162,6 +1162,30 @@ async function run() {
     '键盘可以打开 AI 菜单',
     await cursorPage.locator('.cursor-mode-menu').isVisible(),
   );
+  const quickCommands = await cursorPage.evaluate(() =>
+    Array.from(
+      document.querySelectorAll('[aria-label="AI 光标快捷入口"] button'),
+      (button) => (button.textContent ?? '').trim(),
+    ),
+  );
+  check('光标菜单提供跨功能快捷入口', quickCommands.includes('光标记忆'), quickCommands.join(','));
+
+  await cursorPage.keyboard.press('Alt+Shift+P');
+  await cursorPage.waitForTimeout(200);
+  const commandPalette = cursorPage.locator('.cursor-command-palette');
+  const paletteReady = await commandPalette.isVisible();
+  if (paletteReady) await commandPalette.locator('input').fill('时间线');
+  const paletteText = paletteReady ? await commandPalette.innerText() : '';
+  check(
+    '光标命令面板可以搜索命令',
+    paletteReady && paletteText.includes('时间线') && !paletteText.includes('光标记忆'),
+    paletteText.replace(/\s+/g, ' | ').slice(0, 120),
+  );
+  await cursorPage.keyboard.press('Escape');
+  await cursorPage.waitForTimeout(150);
+  check('Esc 可以关闭命令面板', (await cursorPage.locator('.cursor-command-palette').count()) === 0);
+  await cursorPage.keyboard.press('Alt+Shift+K');
+  await cursorPage.waitForTimeout(200);
 
   // No model in the test environment: the same input must still be understood
   // by the local fallback instead of ending at "没听懂".

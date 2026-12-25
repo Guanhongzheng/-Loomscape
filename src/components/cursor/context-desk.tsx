@@ -4,6 +4,7 @@ import {
   CURSOR_CONTEXT_ACTIONS,
   type CursorContextActionId,
 } from '@/lib/cursor/context-actions';
+import type { CursorCommand } from '@/lib/cursor/commands';
 import { flattenTargets, targetKindLabel, type CursorTarget } from '@/lib/cursor/context';
 import type { CursorMemoryEntry } from '@/lib/cursor/memory';
 
@@ -11,6 +12,7 @@ type Props = {
   current: CursorTarget | null;
   pinned: CursorTarget[];
   actions: CursorContextActionId[];
+  commands: CursorCommand[];
   recent: CursorMemoryEntry[];
   projects: CursorTarget[];
   onPinCurrent: () => void;
@@ -19,6 +21,7 @@ type Props = {
   onSelectionMode: () => void;
   onProject: (target: CursorTarget) => void;
   onAction: (id: CursorContextActionId) => void;
+  onCommand: (command: CursorCommand) => void;
   onRecent: (task: string) => void;
 };
 
@@ -44,6 +47,7 @@ export function CursorContextDesk({
   current,
   pinned,
   actions,
+  commands,
   recent,
   projects,
   onPinCurrent,
@@ -52,6 +56,7 @@ export function CursorContextDesk({
   onSelectionMode,
   onProject,
   onAction,
+  onCommand,
   onRecent,
 }: Props) {
   const currentPinned = Boolean(current && pinned.some((target) => target.id === current.id));
@@ -163,6 +168,22 @@ export function CursorContextDesk({
               onClick={() => onAction(id)}
             >
               {CURSOR_CONTEXT_ACTIONS[id].label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {commands.length > 0 ? (
+        <div className="cursor-mode-recent" aria-label="AI 光标快捷入口">
+          <span className="cursor-mode-recent__label">快捷</span>
+          {commands.map((command) => (
+            <button
+              key={command.id}
+              type="button"
+              title={command.description}
+              onClick={() => onCommand(command)}
+            >
+              {command.label}
             </button>
           ))}
         </div>

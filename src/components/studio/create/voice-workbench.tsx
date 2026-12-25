@@ -12,6 +12,7 @@ import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { transcribe } from '@/lib/api';
 import { remember } from '@/lib/memory';
 import { saveProject } from '@/lib/projects';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 
 const BARS = 56;
 
@@ -41,6 +42,13 @@ export default function VoiceWorkbench() {
   const [voiceName, setVoiceName] = useState('');
   const [rate, setRate] = useState(1);
   const [speaking, setSpeaking] = useState(false);
+
+  useCursorHandoff('voice', (handoff) => {
+    const text = (handoff.prompt || handoff.panels?.join('\n\n') || '').slice(0, 1200);
+    if (!text.trim()) return;
+    setSpeechText(text);
+    toast('朗读文稿已带入', 'success');
+  });
 
   useEffect(() => {
     const paint = () => {
@@ -301,6 +309,8 @@ export default function VoiceWorkbench() {
               value={transcript}
               onChange={(event) => setTranscript(event.target.value)}
               placeholder="转写结果会出现在这里，也可以直接手写。"
+              data-cursor-id="create.voice.transcript"
+              data-cursor-label="转写文稿"
               className="text-body leading-[1.9]"
             />
           </div>
@@ -312,6 +322,8 @@ export default function VoiceWorkbench() {
             value={speechText}
             onChange={(event) => setSpeechText(event.target.value)}
             placeholder="输入要朗读的句子。"
+            data-cursor-id="create.voice.speech"
+            data-cursor-label="朗读文稿"
             className="text-body leading-[1.9]"
           />
 

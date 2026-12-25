@@ -29,6 +29,15 @@ describe('local cursor understanding', () => {
     expect(localPlanFor('打开时间线')).toEqual([
       { action: 'navigate', path: '/studio/timeline' },
     ]);
+    expect(localPlanFor('打开光标记忆')).toEqual([
+      { action: 'navigate', path: '/studio/cursor-memory' },
+    ]);
+    expect(localPlanFor('打开个人资料')).toEqual([
+      { action: 'navigate', path: '/studio/profile' },
+    ]);
+    expect(localPlanFor('模型评测')).toEqual([
+      { action: 'navigate', path: '/studio/settings/eval' },
+    ]);
     expect(localPlanFor('查看好友 abcd1234')).toEqual([
       { action: 'navigate', path: '/studio/social/friend/ABCD1234' },
     ]);

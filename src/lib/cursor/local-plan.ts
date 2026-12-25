@@ -1,4 +1,5 @@
 import type { CursorAction } from './actions';
+import { matchCursorCommand } from './commands';
 import type { CreateTab } from '@/lib/create-tabs';
 
 const TOOL_WORDS: Array<[RegExp, CreateTab]> = [
@@ -35,6 +36,12 @@ export function localPlanFor(raw: string): CursorAction[] {
 
   for (const part of parts) {
     if (/退出|关闭|恢复鼠标/.test(part)) continue;
+
+    const command = matchCursorCommand(part);
+    if (command) {
+      for (const action of command.actions) pushUnique(actions, action);
+      continue;
+    }
 
     if (/问这页|总结这页|解释这页|看看这页/.test(part)) {
       pushUnique(actions, { action: 'askPage' });

@@ -20,6 +20,8 @@ export type CursorContextActionId =
   | 'image-explain'
   | 'extract'
   | 'image'
+  | 'voice'
+  | 'video'
   | 'chat'
   | 'archive'
   | 'compare'
@@ -61,6 +63,8 @@ export const CURSOR_CONTEXT_ACTIONS: Record<CursorContextActionId, CursorContext
   'image-explain': { id: 'image-explain', label: '看图解释', title: '在对话里结合图片解释', mode: 'chat' },
   extract: { id: 'extract', label: '提取文字', title: '从图片中提取文字', mode: 'chat' },
   image: { id: 'image', label: '生成图', title: '把选中内容交给图像创作', mode: 'handoff' },
+  voice: { id: 'voice', label: '转配音', title: '把选中文字交给声音创作', mode: 'handoff' },
+  video: { id: 'video', label: '做视频', title: '把选中文字交给视频创作', mode: 'handoff' },
   chat: { id: 'chat', label: '加入对话', title: '把上下文带入对话页', mode: 'chat' },
   archive: { id: 'archive', label: '存素材', title: '保存到本地作品库', mode: 'archive' },
   compare: { id: 'compare', label: '对比', title: '比较选中的多个对象', mode: 'chat' },
@@ -83,7 +87,9 @@ export function contextActionIds(caps: CursorContextCapabilities): CursorContext
   }
   if (caps.hasTable) ids.push('chart');
   if (caps.multiple && caps.hasText) ids.push('batch-rewrite');
-  if (caps.hasText) ids.push('storyboard', 'image');
+  if (caps.hasText) ids.push('storyboard', 'image', 'voice', 'video');
+  if (caps.hasText || caps.hasImage) ids.push('chat');
+  if (caps.hasImage) ids.push('image-explain', 'extract');
   if (caps.multiple) ids.push('batch-archive');
   else ids.push('archive');
   return ids;
@@ -268,6 +274,8 @@ function isSimpleActionCommand(text: string): boolean {
     /^(?:生成图|生成一张图|生成图片|出图)(?:一下)?$/,
     /^(?:提取文字|提取文本|识别文字|OCR)(?:一下)?$/i,
     /^(?:转图表|转成图表|做成图表|生成图表)(?:一下)?$/,
+    /^(?:转配音|转成配音|做配音|做成配音|转音频|做成声音)(?:一下)?$/,
+    /^(?:转视频|转成视频|做视频|做成视频|生成视频)(?:一下)?$/,
     /^(?:批量改写|批量归档|全部改写|全部归档)(?:一下)?$/,
   ];
   if (patterns.some((pattern) => pattern.test(stripped))) return true;
@@ -317,6 +325,12 @@ export function parseContextIntent(
   }
   if (/(?:加入|发到|放(?:到|进)|带(?:到|去)|带进|交给).{0,4}(?:对话|聊天)/.test(text)) {
     return make('chat');
+  }
+  if (/(?:转|做|生成|交给|发到|放(?:到|进)).{0,6}(?:配音|朗读|声音|语音)/.test(text)) {
+    return make('voice');
+  }
+  if (/(?:转|做|生成|交给|发到|放(?:到|进)).{0,6}(?:视频|影像)/.test(text)) {
+    return make('video');
   }
   if (/(?:存为素材|存素材|保存素材|^归档)/.test(text)) {
     return make('archive') ?? make('batch-archive');

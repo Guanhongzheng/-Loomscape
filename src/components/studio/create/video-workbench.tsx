@@ -8,6 +8,7 @@ import { EmptyState, Panel } from '@/components/studio/workbench';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
 import { saveProject } from '@/lib/projects';
+import { useCursorHandoff } from '@/lib/cursor/handoff';
 import { cn } from '@/lib/cn';
 
 type Clip = { id: string; from: number; to: number };
@@ -36,6 +37,16 @@ export default function VideoWorkbench() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [brief, setBrief] = useState('');
+  const [projectTitle, setProjectTitle] = useState('');
+
+  useCursorHandoff('video', (handoff) => {
+    const text = (handoff.prompt || handoff.panels?.join('\n\n') || '').slice(0, 4000);
+    if (!text.trim()) return;
+    setBrief(text);
+    setProjectTitle((handoff.title || text.split('\n')[0] || '视频工程').slice(0, 120));
+    toast('视频说明已带入', 'success');
+  });
 
   const active = clips.find((clip) => clip.id === activeId) ?? null;
   const total = clips.reduce((sum, clip) => sum + Math.max(clip.to - clip.from, 0), 0);
@@ -129,7 +140,8 @@ export default function VideoWorkbench() {
   const exportManifest = async () => {
     if (!source) return;
     const payload = {
-      project: source.name.replace(/\.[^.]+$/, ''),
+      project: projectTitle || source.name.replace(/\.[^.]+$/, ''),
+      brief: brief || undefined,
       source: { name: source.name, duration: Number(source.duration.toFixed(3)) },
       clips: clips.map((clip, index) => ({
         order: index + 1,
@@ -152,7 +164,7 @@ export default function VideoWorkbench() {
       await saveProject({
         owner: user.id,
         kind: 'video',
-        title: source.name,
+        title: projectTitle || source.name,
         summary: `${clips.length} 个片段 · ${clock(total)}`,
         payload: payload as unknown as Record<string, unknown>,
       });
@@ -175,6 +187,12 @@ export default function VideoWorkbench() {
           event.target.value = '';
         }}
       />
+
+      {brief ? (
+        <Panel title="光标带入" className="mb-5">
+          <p className="whitespace-pre-wrap text-small leading-relaxed text-muted/80">{brief}</p>
+        </Panel>
+      ) : null}
 
       {!source ? (
         <Panel bodyClassName="p-6">
