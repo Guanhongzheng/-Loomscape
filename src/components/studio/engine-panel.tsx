@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Select } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/controls';
 import { Panel } from '@/components/studio/workbench';
 import { ModelGroup } from '@/components/studio/model-list';
-import { CloudEndpointForm } from '@/components/studio/cloud-endpoint-form';
 import { residentCap, threadCap } from '@/lib/scheduling';
 import { toast } from '@/components/ui/toast';
 import {
@@ -49,15 +48,14 @@ import { persistentStorageGranted } from '@/lib/model-cache';
 import { useEndpoints } from '@/lib/endpoint-store';
 import { requestEmbeddingChange } from '@/lib/embedding-gate';
 import { embedderTagFor } from '@/lib/memory';
-import { hasKey, type Endpoint } from '@/lib/providers';
-import { probeEndpoint } from '@/lib/api';
+import { hasKey } from '@/lib/providers';
 import { describeError } from '@/lib/errors';
 import { roomFor, storageUsage, type StorageUsage } from '@/lib/storage';
 import { cn } from '@/lib/cn';
 
 type RuntimeFacts = { cores: number; isolated: boolean; threads: number; deviceMemory?: number };
 
-export function EnginePanel() {
+export function EnginePanel({ children }: { children?: ReactNode }) {
   const prefs = useEngines((state) => state.prefs);
   const patch = useEngines((state) => state.patch);
   const loaded = useEngines((state) => state.loaded);
@@ -70,10 +68,7 @@ export function EnginePanel() {
 
   const endpoints = useEndpoints((state) => state.endpoints);
   const health = useEndpoints((state) => state.health);
-  const storeEndpoint = useEndpoints((state) => state.store);
 
-  const [draft, setDraft] = useState<Endpoint>(endpoints.text);
-  const [testing, setTesting] = useState(false);
   const [cache, setCache] = useState<Record<string, CacheStats>>({});
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [released, setReleased] = useState(false);
@@ -106,37 +101,6 @@ export function EnginePanel() {
     if (!loaded) return;
     void refresh();
   }, [loaded, prefs, residents, refresh]);
-
-  useEffect(() => {
-    setDraft(endpoints.text);
-  }, [endpoints.text]);
-
-  const saveCloud = async () => {
-    try {
-      await storeEndpoint(draft);
-      await patch({ textMode: 'api' });
-      toast(`已保存 ${draft.label}`, 'success');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : '保存失败', 'error');
-    }
-  };
-
-  const testCloud = async () => {
-    const defaultKey = Boolean(health.providers?.[draft.preset]?.configured);
-    if (!hasKey(draft) && !defaultKey) {
-      toast('先填写服务地址与密钥，或配置服务器默认 Key', 'error');
-      return;
-    }
-    setTesting(true);
-    try {
-      const reply = await probeEndpoint(draft);
-      toast(reply ? `连接正常 · ${reply.slice(0, 12)}` : '已连通，但没有返回内容', 'success');
-    } catch (error) {
-      toast(error instanceof Error ? error.message : '连接失败', 'error');
-    } finally {
-      setTesting(false);
-    }
-  };
 
   // "auto" resolves to WASM, so the effective backend is known without asking
   // the adapter; this is what the download size and the cache check key off.
@@ -375,8 +339,8 @@ export function EnginePanel() {
   const textReady =
     residents.some((row) => row.modelId === prefs.textModelId) ||
     (textModel ? (cache[textModel.id]?.[dtypeFor(textModel, backend, precision)] ?? false) : false);
-  const defaultKey = health.providers?.[draft.preset];
-  const cloudReady = hasKey(draft) || Boolean(defaultKey?.configured);
+  const defaultKey = health.providers?.[endpoints.text.preset];
+  const cloudReady = hasKey(endpoints.text) || Boolean(defaultKey?.configured);
   const loadingModel = ALL_LOCAL_MODELS.find((model) => models[model.id]?.state === 'downloading');
   const usedPercent = usage && usage.quota > 0 ? Math.round(usage.ratio * 100) : 0;
   const loadingState = loadingModel ? models[loadingModel.id] : undefined;
@@ -386,7 +350,7 @@ export function EnginePanel() {
   const textStatus =
     prefs.textMode === 'api'
       ? cloudReady
-        ? `云端 · ${draft.model}`
+        ? `云端 · ${endpoints.text.model}`
         : endpoints.text.sealed
           ? '云端 · 密钥已加密，待解锁'
           : '云端 · 还没填密钥'
@@ -427,8 +391,8 @@ export function EnginePanel() {
     <>
       <Panel
         id="engine"
-        title="引擎"
-        hint="文本与嵌入各自选择来源；本地权重存在浏览器里"
+        title="模型来源"
+        hint="文本与嵌入各自选择云端或本地；云端端点、密钥与模型通道在下方配置"
         className="scroll-mt-6"
       >
         <div className="space-y-4">
@@ -449,21 +413,13 @@ export function EnginePanel() {
                 <a href="#models" className="text-[rgb(var(--copper))] hover:underline">
                   去下载
                 </a>
+              ) : prefs.textMode === 'api' ? (
+                <a href="#endpoints" className="text-[rgb(var(--copper))] hover:underline">
+                  配置端点
+                </a>
               ) : null}
             </span>
           </div>
-
-          {prefs.textMode === 'api' ? (
-            <CloudEndpointForm
-              draft={draft}
-              onChange={setDraft}
-              onSave={() => void saveCloud()}
-              onTest={() => void testCloud()}
-              testing={testing}
-              ready={cloudReady}
-              defaultKey={defaultKey}
-            />
-          ) : null}
 
           <div className="h-px bg-[rgb(var(--line))]/45" />
 
@@ -485,11 +441,17 @@ export function EnginePanel() {
                 <a href="#models" className="text-[rgb(var(--copper))] hover:underline">
                   去下载
                 </a>
+              ) : prefs.embeddingMode === 'api' ? (
+                <a href="#endpoints" className="text-[rgb(var(--copper))] hover:underline">
+                  配置端点
+                </a>
               ) : null}
             </span>
           </div>
         </div>
       </Panel>
+
+      {children}
 
       <Panel
         id="models"

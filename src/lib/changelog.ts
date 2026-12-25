@@ -9,6 +9,15 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-26',
+    items: [
+      { kind: 'new', text: '设置页目录分组标题与条目字号整体放大，长目录更易扫描' },
+      { kind: 'new', text: '“模型与连接”按模型来源、模型通道、本地模型和调度策略重新组织' },
+      { kind: 'new', text: '模型通道改用顶部通道切换，文本端点迁入统一通道并补齐备用视觉模型' },
+    ],
+  },
+  {
     version: '0.17.1',
     date: '2026-12-26',
     items: [

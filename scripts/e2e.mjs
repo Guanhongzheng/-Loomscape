@@ -624,8 +624,32 @@ async function run() {
     JSON.stringify(settingsCleanup),
   );
 
-  const visionRow = page.getByRole('button', { name: /^视觉/ }).first();
-  await visionRow.click();
+  const directoryType = await page.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="设置分区"]');
+    const group = nav
+      ? Array.from(nav.querySelectorAll('p')).find((node) =>
+          (node.textContent ?? '').includes('模型与连接'),
+        )
+      : null;
+    const item = nav
+      ? Array.from(nav.querySelectorAll('button')).find((node) =>
+          (node.textContent ?? '').includes('模型通道'),
+        )
+      : null;
+    return {
+      group: group ? Number.parseFloat(getComputedStyle(group).fontSize) : 0,
+      item: item ? Number.parseFloat(getComputedStyle(item).fontSize) : 0,
+    };
+  });
+  check(
+    '设置目录标题与条目字号已放大',
+    directoryType.group >= 13.5 && directoryType.item >= 13,
+    JSON.stringify(directoryType),
+  );
+
+  const channelTabs = page.locator('#endpoints [role="tablist"]');
+  const visionTab = channelTabs.getByRole('tab', { name: '视觉', exact: true });
+  await visionTab.click();
   await page.waitForTimeout(350);
   const visionDefaults = await page.evaluate(() => {
     const panel = document.querySelector('#endpoint-panel-vision');
@@ -637,19 +661,21 @@ async function run() {
     };
   });
   check(
-    '外部端点提供 SiliconFlow 视觉模型',
+    '模型通道提供 SiliconFlow 视觉模型',
     visionDefaults.preset === 'siliconflow-vision' &&
       visionDefaults.model === 'PaddlePaddle/PaddleOCR-VL-1.5',
     JSON.stringify(visionDefaults),
   );
-  await visionRow.click();
-  await page.waitForTimeout(200);
+  const textTab = channelTabs.getByRole('tab', { name: '文本', exact: true });
+  await textTab.click();
+  await page.waitForTimeout(350);
 
-  const provider = page.locator('select').filter({ hasText: 'Anthropic Claude' }).first();
+  const textPanel = page.locator('#endpoint-panel-text');
+  const provider = textPanel.locator('select[aria-label="选择服务商"]');
   await provider.selectOption({ label: 'DeepSeek' });
   await page.waitForTimeout(300);
-  await page.locator('input[type="password"]').first().fill('sk-e2e-test-key-1234');
-  await page.getByRole('button', { name: '保存并使用' }).click();
+  await textPanel.locator('input[type="password"]').fill('sk-e2e-test-key-1234');
+  await textPanel.getByRole('button', { name: '保存', exact: true }).click();
   await page.waitForTimeout(900);
 
   const toastText = await page
@@ -952,7 +978,10 @@ async function run() {
   await vaultPage.waitForTimeout(800);
   await acceptGuestGate(vaultPage);
   await vaultPage.locator('input[type="password"]').first().fill('sk-vault-e2e-key-1234');
-  await vaultPage.getByRole('button', { name: '保存并使用', exact: true }).click();
+  await vaultPage
+    .locator('#endpoint-panel-text')
+    .getByRole('button', { name: '保存', exact: true })
+    .click();
   await vaultPage.waitForTimeout(900);
 
   await vaultPage.locator('input[aria-label="保险箱口令"]').fill('correct horse battery');

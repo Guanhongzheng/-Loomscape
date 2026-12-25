@@ -95,10 +95,11 @@ import { relativeTime } from '@/lib/projects';
 import { cn } from '@/lib/cn';
 
 const CHANNELS: Array<{ id: Channel; title: string; note: string }> = [
-  { id: 'embedding', title: '嵌入', note: 'OpenAI 兼容的 /embeddings' },
-  { id: 'image', title: '图像', note: 'OpenAI · 硅基 · 智谱 · 豆包 · 混元 · Stability' },
-  { id: 'speech', title: '语音', note: 'Whisper 兼容的 /audio/transcriptions' },
-  { id: 'vision', title: '视觉', note: 'PaddleOCR-VL 等 /chat/completions' },
+  { id: 'text', title: '文本', note: 'OpenAI 兼容 /chat/completions' },
+  { id: 'embedding', title: '嵌入', note: 'OpenAI 兼容 /embeddings' },
+  { id: 'image', title: '图像', note: 'OpenAI 兼容 /images/generations' },
+  { id: 'speech', title: '语音', note: 'Whisper 兼容 /audio/transcriptions' },
+  { id: 'vision', title: '视觉', note: 'OpenAI 兼容 /chat/completions' },
 ];
 
 const BASE_URL_EXAMPLES: Record<Channel, string> = {
@@ -160,12 +161,12 @@ const SETTINGS_GROUPS = [
   },
   {
     title: '模型与连接',
-    description: '引擎、本地模型、外部端点与调度',
+    description: '模型来源、模型通道、本地模型与调度',
     icon: Cpu,
     items: [
-      { id: 'engine', label: '引擎' },
+      { id: 'engine', label: '模型来源' },
+      { id: 'endpoints', label: '模型通道' },
       { id: 'models', label: '本地模型' },
-      { id: 'endpoints', label: '外部端点' },
       { id: 'scheduling', label: '调度策略' },
     ],
   },
@@ -240,7 +241,7 @@ function SettingsNavButton({
       {...props}
       {...magnetic}
       className={cn(
-        'group relative flex w-full items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 text-left text-small transition-colors',
+        'group relative flex w-full items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 text-left text-body transition-colors',
         active
           ? 'font-medium text-[rgb(var(--surface))]'
           : 'text-muted hover:bg-[rgb(var(--sunken))]/55 hover:text-ink',
@@ -248,7 +249,7 @@ function SettingsNavButton({
     >
       {active ? <NavActivePill layoutId="settings-nav-active" /> : null}
       <Icon
-        size={13}
+        size={14}
         strokeWidth={1.7}
         className={cn(
           'relative z-10 shrink-0 transition-transform duration-300 ease-weave group-hover:-translate-y-0.5 group-hover:scale-110',
@@ -291,7 +292,7 @@ export default function SettingsPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
   // Collapsed by default: three four-field forms on one screen was the main
   // reason this page read as a wall of inputs.
-  const [openChannel, setOpenChannel] = useState<Channel | null>(null);
+  const [openChannel, setOpenChannel] = useState<Channel>('text');
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [activeSetting, setActiveSetting] = useState(SETTINGS_SECTION_IDS[0] ?? 'appearance');
   const suppressSpy = useRef(false);
@@ -642,9 +643,9 @@ export default function SettingsPage() {
               const Icon = group.icon;
               return (
                 <div key={group.title}>
-                  <p className="mb-1.5 flex items-center gap-2 px-2 text-meta font-medium tracking-wide text-muted/70">
+                  <p className="mb-2 flex items-center gap-2 px-2 text-section font-semibold tracking-[0.01em] text-muted/85">
                     <Icon
-                      size={12}
+                      size={14}
                       strokeWidth={1.7}
                       className="text-[rgb(var(--copper))]/75"
                     />
@@ -716,135 +717,153 @@ export default function SettingsPage() {
         <SettingsGroup
           icon={Cpu}
           title="模型与连接"
-          description="引擎、本地模型、外部端点与调度"
+          description="模型来源、模型通道、本地模型与调度"
         >
-        <EnginePanel />
-
+        <EnginePanel>
         <Panel
           id="endpoints"
-          title="外部端点"
-          hint="嵌入、图像、语音与视觉通道；文本引擎在上方引擎区配置"
+          title="模型通道"
+          hint="文本、嵌入、图像、语音与视觉统一配置；本地模型库在下方"
           className="scroll-mt-6"
         >
-          <div className="divide-y divide-[rgb(var(--line))]/45">
-            {CHANNELS.map((channel) => {
-              const draft = drafts[channel.id];
-              const preset = PRESETS[channel.id].find((item) => item.id === draft.preset);
-              const defaultKey = health.providers?.[draft.preset];
-              const serverReady = Boolean(defaultKey?.configured);
-              const ready = channelReady({ endpoints, health }, channel.id) || serverReady;
-              const clientReady = hasKey(draft);
-              const open = openChannel === channel.id;
+          <Segmented
+            size="sm"
+            value={openChannel}
+            onChange={setOpenChannel}
+            options={CHANNELS.map((channel) => ({ value: channel.id, label: channel.title }))}
+          />
 
-              return (
-                <div key={channel.id}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenChannel(open ? null : channel.id)}
-                    aria-expanded={open}
-                    aria-controls={`endpoint-panel-${channel.id}`}
-                    className="flex w-full items-center gap-3 py-3 text-left"
-                  >
-                    <span className="w-10 shrink-0 text-section text-ink/90">{channel.title}</span>
-                    <span className="min-w-0 flex-1 truncate text-meta text-muted/80">
-                      {preset?.label ?? channel.note}
-                      {draft.model ? ` · ${draft.model}` : ''}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted/80">
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          ready ? 'bg-[#4d7a5c]' : 'bg-[rgb(var(--copper))]/70',
-                        )}
-                      />
-                      {ready ? '已连接' : '未配置'}
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      className={cn('shrink-0 text-muted/50 transition-transform', open && 'rotate-180')}
+          {CHANNELS.filter((channel) => channel.id === openChannel).map((channel) => {
+            const draft = drafts[channel.id];
+            const preset = PRESETS[channel.id].find((item) => item.id === draft.preset);
+            const defaultKey = health.providers?.[draft.preset];
+            const serverReady = Boolean(defaultKey?.configured);
+            const ready = channelReady({ endpoints, health }, channel.id) || serverReady;
+            const clientReady = hasKey(draft);
+
+            return (
+              <div
+                key={channel.id}
+                id={`endpoint-panel-${channel.id}`}
+                role="tabpanel"
+                className="mt-5"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-small font-medium text-ink">{channel.title}</span>
+                  <span className="min-w-0 truncate text-meta text-muted/80">
+                    {preset?.label ?? '自定义'} · {draft.model || '未选择模型'}
+                  </span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5 text-meta text-muted/80">
+                    <span
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full',
+                        ready ? 'bg-[#4d7a5c]' : 'bg-[rgb(var(--copper))]/70',
+                      )}
                     />
-                  </button>
-
-                  <InPlaceExpand open={open} id={`endpoint-panel-${channel.id}`}>
-                    <div className="pb-5 sm:pl-[52px]">
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <div>
-                          <label className="mb-1.5 block text-meta text-muted">服务商</label>
-                          <ProviderSelect
-                            channel={channel.id}
-                            value={draft.preset}
-                            onChange={(presetId) => applyPreset(channel.id, presetId)}
-                          />
-                          <ProviderNote channel={channel.id} presetId={draft.preset} />
-                        </div>
-
-                        <div>
-                          <label className="mb-1.5 block text-meta text-muted">模型</label>
-                          <ModelPicker
-                            key={`${channel.id}:${draft.preset}`}
-                            models={preset?.models ?? []}
-                            value={draft.model}
-                            onChange={(model) => update(channel.id, { model })}
-                            placeholder={preset?.models[0] ?? 'model-id'}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="mb-1.5 block text-meta text-muted">Base URL</label>
-                          <Input
-                            value={draft.baseUrl}
-                            onChange={(event) => update(channel.id, { baseUrl: event.target.value })}
-                            placeholder="https://api.example.com/v1"
-                            className="h-9 font-mono text-small"
-                            spellCheck={false}
-                          />
-                          <p className="mt-1 text-micro leading-relaxed text-muted/70">
-                            只填到版本号为止，别带 {BASE_URL_SUFFIX[channel.id]} 这类路径。例：
-                            <span className="font-mono"> {BASE_URL_EXAMPLES[channel.id]}</span>
-                          </p>
-                        </div>
-
-                        <SecretInput
-                          value={draft.apiKey}
-                          onChange={(value) => update(channel.id, { apiKey: value })}
-                          defaultKey={defaultKey}
-                        />
-                      </div>
-
-                      <div className="mt-3 flex gap-2">
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => save(channel.id)}
-                          disabled={!clientReady && draft.apiKey.length > 0}
-                        >
-                          <Check size={12} />
-                          保存
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => test(channel.id)}
-                          disabled={testing === channel.id || !ready}
-                        >
-                          {testing === channel.id ? (
-                            <Loader2 size={12} className="animate-spin" />
-                          ) : null}
-                          测试
-                        </Button>
-                      </div>
-                    </div>
-                  </InPlaceExpand>
+                    {ready ? '已连接' : '未配置'}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+                <p className="mt-1 text-micro leading-relaxed text-muted/60">{channel.note}</p>
+                {channel.id === 'text' || channel.id === 'embedding' ? (
+                  <p className="text-micro leading-relaxed text-muted/60">
+                    来源在上方「模型来源」切换；这里保存外部端点配置。
+                  </p>
+                ) : null}
+
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-meta text-muted">服务商</label>
+                    <ProviderSelect
+                      channel={channel.id}
+                      value={draft.preset}
+                      onChange={(presetId) => applyPreset(channel.id, presetId)}
+                    />
+                    <ProviderNote channel={channel.id} presetId={draft.preset} />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-meta text-muted">模型</label>
+                    <ModelPicker
+                      key={`${channel.id}:${draft.preset}`}
+                      models={preset?.models ?? []}
+                      value={draft.model}
+                      onChange={(model) => update(channel.id, { model })}
+                      placeholder={preset?.models[0] ?? 'model-id'}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-meta text-muted">Base URL</label>
+                    <Input
+                      value={draft.baseUrl}
+                      onChange={(event) => update(channel.id, { baseUrl: event.target.value })}
+                      placeholder="https://api.example.com/v1"
+                      className="h-9 font-mono text-small"
+                      spellCheck={false}
+                    />
+                    <p className="mt-1 text-micro leading-relaxed text-muted/70">
+                      只填到版本号为止，别带 {BASE_URL_SUFFIX[channel.id]} 这类路径。例：
+                      <span className="font-mono"> {BASE_URL_EXAMPLES[channel.id]}</span>
+                    </p>
+                  </div>
+
+                  {channel.id === 'text' ? (
+                    <div>
+                      <label className="mb-1.5 block text-meta text-muted">备用视觉模型（可选）</label>
+                      <Input
+                        value={draft.visionModel ?? ''}
+                        onChange={(event) =>
+                          update(channel.id, { visionModel: event.target.value })
+                        }
+                        placeholder="外部视觉通道不可用时使用；留空则用上方模型"
+                        className="h-9 font-mono text-small"
+                        spellCheck={false}
+                      />
+                      <p className="mt-1 text-micro leading-relaxed text-muted/70">
+                        文本模型本身支持图片时可直接留空。
+                      </p>
+                    </div>
+                  ) : null}
+
+                  <SecretInput
+                    value={draft.apiKey}
+                    onChange={(value) => update(channel.id, { apiKey: value })}
+                    defaultKey={defaultKey}
+                  />
+                </div>
+
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => save(channel.id)}
+                    disabled={!clientReady && draft.apiKey.length > 0}
+                  >
+                    <Check size={12} />
+                    保存
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => test(channel.id)}
+                    disabled={testing === channel.id || !ready}
+                  >
+                    {testing === channel.id ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : null}
+                    测试
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
 
           <p className="mt-4 text-meta leading-relaxed text-muted/70">
             浏览器填写的 Key 只存在本机 IndexedDB；留空时由服务器默认 Key 代发。请求经 /api/chat 转发时密钥只存在于内存，不落盘、不写日志。
             每次转发都会校验目标地址；默认拒绝内网与回环地址，连接本机/内网模型需在 .env.local 设置 ALLOW_PRIVATE_UPSTREAM=1。
           </p>
         </Panel>
+        </EnginePanel>
 
         <SchedulingCard />
         </SettingsGroup>
