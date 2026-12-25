@@ -13,6 +13,7 @@ import {
 } from '@/lib/mcp/protocol';
 import { TOOLS, findTool, runTool } from '@/lib/mcp/tools';
 import { jsonError, originAllowed } from '@/lib/server/upstream';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,8 @@ const KNOWN_VERSIONS = [MCP_VERSION, MCP_LEGACY_VERSION];
  */
 export async function POST(request: NextRequest) {
   if (!originAllowed(request)) return jsonError('来源不被允许', 403);
+  const limited = enforceRateLimit(request, 'mcp');
+  if (limited) return limited;
 
   const body = (await request.json().catch(() => null)) as JsonRpcRequest | null;
   if (!body || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {

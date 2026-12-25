@@ -19,19 +19,21 @@ import { createClient } from '@supabase/supabase-js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function loadLocalEnv() {
-  const file = path.join(root, '.env.local');
-  if (!existsSync(file)) return;
-  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (!match || process.env[match[1]] !== undefined) continue;
-    let value = match[2].trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
+  for (const filename of ['.env.local', '.env']) {
+    const file = path.join(root, filename);
+    if (!existsSync(file)) continue;
+    for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+      if (!match || process.env[match[1]] !== undefined) continue;
+      let value = match[2].trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      process.env[match[1]] = value;
     }
-    process.env[match[1]] = value;
   }
 }
 
@@ -186,9 +188,9 @@ async function acceptGuestGate(page, timeout = 12_000) {
 }
 
 /**
- * AI cursor tests cover the cloud-account path. Sign in a confirmed Supabase
- * test user through the same auth dialog a person uses; the guest path uses
- * that same dialog and no longer shows an account gate.
+ * When cloud test credentials are configured, sign in a confirmed Supabase
+ * test user through the same auth dialog a person uses. Without them, the
+ * cursor flow continues with the guest path instead of failing the whole run.
  */
 async function enterWithAccount(page, email, password, timeout = 12_000) {
   const gate = page.locator('[data-auth-gate]');
@@ -751,7 +753,7 @@ async function run() {
   const textWorkbench = await page.evaluate(() => ({
     selects: document.querySelectorAll('select').length,
     hint: document.body.innerText.includes('在设置中更换'),
-    engine: document.body.innerText.includes('云端 · deepseek-chat'),
+    engine: document.body.innerText.includes('云端 · deepseek-flash'),
   }));
   check('文本台没有引擎选择器', textWorkbench.selects === 0, `selects=${textWorkbench.selects}`);
   check('文本台指向设置页', textWorkbench.hint);
@@ -1018,8 +1020,12 @@ async function run() {
     if (message.type() === 'error') errors.push(`cursor console: ${message.text()}`);
   });
   await cursorPage.goto(base + '/studio', { waitUntil: 'networkidle' });
-  const cloudUser = await createCloudTestUser();
-  await enterWithAccount(cursorPage, cloudUser.email, cloudUser.password);
+  const cloudUser = cloudAdmin ? await createCloudTestUser() : null;
+  if (cloudUser) {
+    await enterWithAccount(cursorPage, cloudUser.email, cloudUser.password);
+  } else {
+    await acceptGuestGate(cursorPage);
+  }
   await cursorPage.goto(base + '/', { waitUntil: 'domcontentloaded' });
   // A hard reload guarantees a fresh mount: the pointer preference is read once
   // in an effect, and an in-page navigation can leave it at its initial value.

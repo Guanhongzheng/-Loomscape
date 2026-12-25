@@ -2,6 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { LanguageModel } from 'ai';
+import { safeFetch } from './upstream';
 
 export type Wire = 'openai-chat' | 'anthropic-chat' | 'google-chat';
 
@@ -21,6 +22,7 @@ export function buildLanguageModel(config: {
     const provider = createAnthropic({
       baseURL: config.baseUrl,
       apiKey: config.apiKey,
+      fetch: safeFetch,
     });
     return provider(config.model);
   }
@@ -29,6 +31,7 @@ export function buildLanguageModel(config: {
     const provider = createGoogleGenerativeAI({
       baseURL: config.baseUrl,
       apiKey: config.apiKey,
+      fetch: safeFetch,
     });
     return provider(config.model);
   }
@@ -37,6 +40,7 @@ export function buildLanguageModel(config: {
     baseURL: config.baseUrl,
     apiKey: config.apiKey,
     compatibility: 'compatible',
+    fetch: safeFetch,
   });
   return provider(config.model);
 }

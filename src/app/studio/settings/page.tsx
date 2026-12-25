@@ -58,6 +58,7 @@ import { PwaInstallButton } from '@/components/pwa-install';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
+import { clearLocalPreferenceStorage } from '@/lib/local-data';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { PRESETS, hasKey, presetFor, type Channel, type Endpoint } from '@/lib/providers';
 import { requestEmbeddingChange } from '@/lib/embedding-gate';
@@ -581,13 +582,7 @@ export default function SettingsPage() {
     for (const name of Object.values(STORES)) {
       await clear(name).catch(() => {});
     }
-    // Workbench drafts live in localStorage (IndexedDB-backed image/story
-    // drafts are cleared with the prefs store above).
-    for (const key of Object.keys(window.localStorage)) {
-      if (key.startsWith('loomscape:text-draft:') || key.startsWith('loomscape:image-draft:')) {
-        window.localStorage.removeItem(key);
-      }
-    }
+    clearLocalPreferenceStorage();
     setWipeOpen(false);
     await logout();
     toast('本地数据已清空', 'success');
@@ -1276,7 +1271,7 @@ export default function SettingsPage() {
         open={importOpen}
         onClose={closeImportDialog}
         title="导入本地备份"
-        description="先选择文件预览内容，再决定合并或替换。账号密码和云端社交数据不在备份里。"
+        description="先选择文件预览内容，再决定合并或替换。账号密码、API Key 和云端社交数据不在备份里，恢复后需要重新填写 Key。"
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
@@ -1407,7 +1402,7 @@ export default function SettingsPage() {
         open={wipeOpen}
         onClose={() => setWipeOpen(false)}
         title="清空本地数据"
-        description="这一步会删除本地作品、未保存草稿、记忆、访客记录与端点配置，无法撤销；不会删除云端账号与社交数据。"
+        description="这一步会删除本地作品、未保存草稿、记忆、光标记忆、光标模式、界面偏好、访客记录与端点配置，无法撤销；不会删除云端账号与社交数据。"
       >
         <div className="flex items-start gap-3 rounded-lg bg-[#f3e2df] px-3.5 py-3 text-meta leading-relaxed text-[#8c3b32]">
           <TriangleAlert size={14} className="mt-0.5 shrink-0" />

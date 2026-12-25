@@ -27,6 +27,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { cn } from '@/lib/cn';
 import { profileDisplayName, useAuth } from '@/lib/auth';
+import { authFetch } from '@/lib/auth-fetch';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { findModel, useEngines } from '@/lib/engines';
 import { streamLocal } from '@/lib/local-runtime';
@@ -611,7 +612,7 @@ export function CloudSocialWorkbench() {
         });
       } else {
         if (!textReady) throw new Error('请先在设置里配置文本模型');
-        const response = await fetch('/api/social/ai', {
+        const response = await authFetch('/api/social/ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

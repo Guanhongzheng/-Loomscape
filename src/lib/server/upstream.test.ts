@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { assertPublicUrl, originAllowed, resolve } from '@/lib/server/upstream';
+import {
+  assertPublicUrl,
+  assertPublicUrlResolved,
+  originAllowed,
+  resolve,
+} from '@/lib/server/upstream';
 
 const request = (headers: Record<string, string>) =>
   ({
@@ -102,5 +107,11 @@ describe('assertPublicUrl', () => {
   it('refuses other schemes and malformed input', () => {
     expect(() => assertPublicUrl('file:///etc/passwd')).toThrow(/http/);
     expect(() => assertPublicUrl('not a url')).toThrow(/格式/);
+  });
+
+  it('requires HTTPS and still rejects literal private addresses', async () => {
+    await expect(assertPublicUrlResolved('http://api.example.com/v1')).rejects.toThrow(/HTTPS/);
+    await expect(assertPublicUrlResolved('https://127.0.0.1/v1')).rejects.toThrow(/内网/);
+    await expect(assertPublicUrlResolved('https://[::1]/v1')).rejects.toThrow(/内网/);
   });
 });

@@ -13,6 +13,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Mic, MicOff } from 'lucide-react';
 import { useEndpoints, channelReady } from '@/lib/endpoint-store';
 import { useAuth } from '@/lib/auth';
+import { authFetch } from '@/lib/auth-fetch';
 import { useStudioTitle } from '@/lib/studio-title';
 import { clamp, isVisibleElement } from '@/lib/cursor/dom';
 import { CURSOR_PATH } from '@/lib/cursor/pointer-path';
@@ -742,7 +743,7 @@ export function CursorMode() {
     if (!endpoint?.baseUrl || !endpoint.model) {
       throw new Error('还没有可用的文本模型：在 AI 光标里选择模型加载，或在设置里连接文本端点。');
     }
-    const response = await fetch('/api/cursor/transform', {
+    const response = await authFetch('/api/cursor/transform', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -1296,7 +1297,7 @@ export function CursorMode() {
           throw new Error('还没有配置文本模型');
         }
         usedApi = true;
-        const response = await fetch('/api/cursor/plan', {
+        const response = await authFetch('/api/cursor/plan', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({

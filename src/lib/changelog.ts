@@ -9,6 +9,17 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.14.0',
+    date: '2026-12-25',
+    items: [
+      { kind: 'fix', text: 'API 路由增加同源校验后的限流；生产环境使用服务器默认 Key 需要登录云端账号' },
+      { kind: 'fix', text: '上游端点校验 DNS、拒绝私网地址、HTTP 与重定向，防止请求转发到内网' },
+      { kind: 'fix', text: '备份默认移除 provider API Key；清空本地数据覆盖光标记忆、光标模式与界面偏好' },
+      { kind: 'fix', text: 'CI 的 E2E 在缺少 Supabase secret 时回退访客路径，并加载公开 .env 配置' },
+      { kind: 'fix', text: 'DeepSeek 预设更新为 deepseek-flash / deepseek-v4-pro，并保留旧模型别名' },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-24',
     items: [

@@ -13,6 +13,7 @@ import { RichText } from '@/components/studio/rich-text';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
+import { authFetch } from '@/lib/auth-fetch';
 import { channelReady, useEndpoints } from '@/lib/endpoint-store';
 import { useEngines, findModel } from '@/lib/engines';
 import { streamLocal } from '@/lib/local-runtime';
@@ -178,6 +179,7 @@ export default function TextWorkbench() {
 
   const { messages, append, reload, stop, status, setMessages, error } = useChat({
     api: '/api/chat',
+    fetch: authFetch,
     maxSteps: 3,
     experimental_prepareRequestBody: ({ messages: current }) => ({
       messages: current,

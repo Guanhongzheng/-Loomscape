@@ -51,7 +51,7 @@ export function middleware(request: NextRequest) {
   const preferences = readPreferences(request.cookies.get(PREFERENCE_COOKIE)?.value);
   if (
     preferences.localOnly &&
-    /^\/api\/(chat|image|embed|transcribe|probe|cursor\/plan|cursor\/transform)(?:\/|$)/.test(
+    /^\/api\/(chat|image|embed|transcribe|probe|cursor\/plan|cursor\/transform|social\/ai)(?:\/|$)/.test(
       request.nextUrl.pathname,
     )
   ) {

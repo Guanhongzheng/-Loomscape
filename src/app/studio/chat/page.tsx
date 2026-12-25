@@ -11,6 +11,7 @@ import { textOf } from '@/components/studio/chat-parts';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
+import { authFetch } from '@/lib/auth-fetch';
 import { useCursorHandoff } from '@/lib/cursor/handoff';
 import { channelReady, needsVaultUnlock, useEndpoints } from '@/lib/endpoint-store';
 import { looksVisionCapable } from '@/lib/providers';
@@ -118,6 +119,7 @@ export default function ChatWorkbench() {
 
   const { messages, append, stop, status, setMessages, error } = useChat({
     api: '/api/chat',
+    fetch: authFetch,
     maxSteps: 3,
     experimental_prepareRequestBody: ({ messages: current }) => ({
       messages: current,

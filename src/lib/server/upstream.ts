@@ -1,4 +1,6 @@
 import type { NextRequest } from 'next/server';
+import { lookup } from 'node:dns/promises';
+import { BlockList, isIP } from 'node:net';
 import { defaultRouteFor, findModelRoute } from '@/lib/model-routes';
 import { routeProviderKey } from './provider-keys';
 
@@ -54,8 +56,104 @@ export function assertPublicUrl(raw: string): URL {
   return url;
 }
 
+const PRIVATE_ADDRESSES = new BlockList();
+for (const [network, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+] as const) {
+  PRIVATE_ADDRESSES.addSubnet(network, prefix, 'ipv4');
+}
+for (const [network, prefix] of [
+  ['::', 128],
+  ['::1', 128],
+  ['::ffff:0:0', 96],
+  ['2001:db8::', 32],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const) {
+  PRIVATE_ADDRESSES.addSubnet(network, prefix, 'ipv6');
+}
+
+function isPrivateAddress(address: string): boolean {
+  const clean = address.replace(/^\[|\]$/g, '');
+  const family = isIP(clean);
+  if (family === 4) return PRIVATE_ADDRESSES.check(clean, 'ipv4');
+  if (family === 6) return PRIVATE_ADDRESSES.check(clean, 'ipv6');
+  return true;
+}
+
 export function trimBase(base: string): string {
   return base.replace(/\/+$/, '');
+}
+
+/**
+ * Additional validation before a server-side request: require HTTPS for
+ * custom upstreams (unless explicitly allowed), resolve DNS and reject any
+ * private/reserved answer. The sync function above remains useful for early
+ * literal-host validation and tests.
+ */
+export async function assertPublicUrlResolved(raw: string): Promise<URL> {
+  const url = assertPublicUrl(raw);
+  if (process.env.ALLOW_INSECURE_UPSTREAM !== '1' && url.protocol !== 'https:') {
+    throw new Error('上游端点必须使用 HTTPS');
+  }
+
+  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(hostname)) {
+    if (isPrivateAddress(hostname)) throw new Error('不允许访问内网地址');
+    return url;
+  }
+
+  let addresses: Array<{ address: string }>;
+  try {
+    addresses = await lookup(hostname, { all: true, verbatim: true });
+  } catch {
+    throw new Error('无法解析上游主机');
+  }
+  if (addresses.length === 0 || addresses.some((row) => isPrivateAddress(row.address))) {
+    throw new Error('不允许访问内网地址');
+  }
+  return url;
+}
+
+/**
+ * Fetch for upstream calls: validate/re-resolve the target and reject all
+ * redirects instead of letting a public endpoint bounce into a private one.
+ */
+export async function safeFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const raw =
+    typeof input === 'string'
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  await assertPublicUrlResolved(raw);
+  const response = await fetch(input, { ...init, redirect: 'manual' });
+  if (response.status >= 300 && response.status < 400) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // The response is already being rejected; nothing else to clean up.
+    }
+    throw new Error('上游返回重定向，已拒绝');
+  }
+  return response;
 }
 
 export type Resolved = { baseUrl: string; apiKey: string; model: string; source: 'client' | 'env' };

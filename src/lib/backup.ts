@@ -38,7 +38,7 @@ export async function blobToDataUrl(blob: Blob): Promise<string> {
  * as base64 data URLs on the way out and decoded back before writing, while
  * every other store stays plain JSON.
  */
-export async function buildBackup(): Promise<BackupFile> {
+export async function buildBackup(options: { includeSecrets?: boolean } = {}): Promise<BackupFile> {
   const backup: BackupFile = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -57,6 +57,9 @@ export async function buildBackup(): Promise<BackupFile> {
           dataUrl: await blobToDataUrl(row.blob),
         })),
       );
+    } else if (store === STORES.providers && !options.includeSecrets) {
+      const rows = await all<Record<string, unknown>>(store).catch(() => []);
+      backup[store] = rows.map((row) => ({ ...row, apiKey: '' }));
     } else {
       backup[store] = await all(store).catch(() => []);
     }

@@ -87,7 +87,7 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
       label: 'DeepSeek',
       baseUrl: 'https://api.deepseek.com/v1',
       shape: 'openai-chat',
-      models: ['deepseek-chat', 'deepseek-reasoner'],
+      models: ['deepseek-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
       envKeys: ['DEEPSEEK_API_KEY'],
       source: 'open-source',
     },
@@ -96,7 +96,7 @@ export const MODEL_PROVIDERS: Record<Channel, ModelProvider[]> = {
       label: '硅基流动 SiliconFlow',
       baseUrl: 'https://api.siliconflow.cn/v1',
       shape: 'openai-chat',
-      note: '开源模型聚合；DeepSeek、BGE、FLUX、SenseVoice 可共用默认开源 Key',
+      note: '开源模型聚合；DeepSeek、BGE、Kolors、FLUX、XingChenGSR、SenseVoice 可共用默认开源 Key',
       models: [
         'deepseek-ai/DeepSeek-V3.2',
         'deepseek-ai/DeepSeek-V3.1',

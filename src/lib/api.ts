@@ -1,4 +1,5 @@
 import type { Endpoint } from './providers';
+import { authFetch } from './auth-fetch';
 
 export type GeneratedImage = { dataUrl?: string; url?: string };
 
@@ -8,7 +9,7 @@ export async function requestImages(input: {
   size: string;
   count: number;
 }): Promise<GeneratedImage[]> {
-  const response = await fetch('/api/image', {
+  const response = await authFetch('/api/image', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -35,7 +36,7 @@ export async function requestImages(input: {
 const EMBED_BATCH = 32;
 
 async function embedBatch(endpoint: Endpoint, input: string[]): Promise<number[][]> {
-  const response = await fetch('/api/embed', {
+  const response = await authFetch('/api/embed', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -84,7 +85,7 @@ export async function transcribe(input: {
   form.append('apiKey', input.endpoint.apiKey);
   form.append('model', input.endpoint.model);
 
-  const response = await fetch('/api/transcribe', { method: 'POST', body: form });
+  const response = await authFetch('/api/transcribe', { method: 'POST', body: form });
   const data = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
   if (!response.ok) throw new Error(data.error || `转写失败（${response.status}）`);
   return data.text ?? '';
@@ -92,7 +93,7 @@ export async function transcribe(input: {
 
 /** One short round trip used by the settings panel to prove a key works. */
 export async function probeEndpoint(endpoint: Endpoint): Promise<string> {
-  const response = await fetch('/api/probe', {
+  const response = await authFetch('/api/probe', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -127,7 +128,7 @@ export type Health = {
 
 export async function readHealth(): Promise<Health> {
   try {
-    const response = await fetch('/api/health', { cache: 'no-store' });
+    const response = await authFetch('/api/health', { cache: 'no-store' });
     if (!response.ok) {
       return { text: false, image: false, speech: false, embedding: false, vision: false };
     }

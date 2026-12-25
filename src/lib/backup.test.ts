@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetConnection } from '@/lib/db';
+import { STORES, put, resetConnection } from '@/lib/db';
 import { saveAssetFromDataUrl, getAssetBlob, listAssets } from '@/lib/assets';
 import { saveChat, listChats } from '@/lib/chats';
 import { saveProject, listProjectSummaries } from '@/lib/projects';
@@ -59,8 +59,23 @@ describe('local backup', () => {
     expect(restoredBlob?.type).toBe('image/png');
   });
 
-  it('rejects malformed JSON before clearing anything', async () => {
-    await saveProject({
+  it('omits provider API keys from exports by default', async () => {
+    await put(STORES.providers, {
+      channel: 'text',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'sk-secret',
+      model: 'demo',
+    });
+    const backup = await buildBackup();
+    const rows = backup[STORES.providers] as Array<{ apiKey?: string }>;
+    expect(rows[0]?.apiKey).toBe('');
+
+    const explicit = await buildBackup({ includeSecrets: true });
+    const explicitRows = explicit[STORES.providers] as Array<{ apiKey?: string }>;
+    expect(explicitRows[0]?.apiKey).toBe('sk-secret');
+  });
+
+  it('rejects malformed JSON before clearing anything', async () => {    await saveProject({
       owner: 'usr_a',
       kind: 'text',
       title: '还在',

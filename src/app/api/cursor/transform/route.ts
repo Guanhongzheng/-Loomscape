@@ -1,7 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { generateText } from 'ai';
 import { buildLanguageModel } from '@/lib/server/model';
-import { assertPublicUrl, jsonError, originAllowed, resolve } from '@/lib/server/upstream';
+import { assertPublicUrlResolved, jsonError, originAllowed, resolve } from '@/lib/server/upstream';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
+import { serverKeyAccessAllowed } from '@/lib/server/request-auth';
 import {
   buildContextActionRequest,
   isCursorTextAction,
@@ -22,6 +24,8 @@ type TransformBody = {
 
 export async function POST(request: NextRequest) {
   if (!originAllowed(request)) return jsonError('来源不允许', 403);
+  const limited = enforceRateLimit(request, 'ai');
+  if (limited) return limited;
 
   const body = (await request.json().catch(() => null)) as TransformBody | null;
   if (!body) return jsonError('请求体不是合法 JSON');
@@ -35,9 +39,12 @@ export async function POST(request: NextRequest) {
 
   const config = resolve('text', body);
   if (!config) return jsonError('尚未配置文本端点', 412);
+  if (!(await serverKeyAccessAllowed(request, config))) {
+    return jsonError('使用服务器默认 Key 需要登录云端账号', 401);
+  }
 
   try {
-    assertPublicUrl(config.baseUrl);
+    await assertPublicUrlResolved(config.baseUrl);
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : '端点不可用', 400);
   }

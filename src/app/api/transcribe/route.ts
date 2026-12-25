@@ -1,5 +1,13 @@
 import type { NextRequest } from 'next/server';
-import { assertPublicUrl, jsonError, originAllowed, resolve } from '@/lib/server/upstream';
+import {
+  assertPublicUrlResolved,
+  jsonError,
+  originAllowed,
+  resolve,
+  safeFetch,
+} from '@/lib/server/upstream';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
+import { serverKeyAccessAllowed } from '@/lib/server/request-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,6 +16,8 @@ const MAX_BYTES = 24 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   if (!originAllowed(request)) return jsonError('来源不被允许', 403);
+  const limited = enforceRateLimit(request, 'ai');
+  if (limited) return limited;
 
   const form = await request.formData().catch(() => null);
   if (!form) return jsonError('请求体必须是 multipart/form-data');
@@ -22,9 +32,12 @@ export async function POST(request: NextRequest) {
     model: String(form.get('model') ?? ''),
   });
   if (!config) return jsonError('尚未配置语音端点', 412);
+  if (!(await serverKeyAccessAllowed(request, config))) {
+    return jsonError('使用服务器默认 Key 需要登录云端账号', 401);
+  }
 
   try {
-    assertPublicUrl(config.baseUrl);
+    await assertPublicUrlResolved(config.baseUrl);
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : '端点不可用', 400);
   }
@@ -33,7 +46,7 @@ export async function POST(request: NextRequest) {
   upstreamForm.append('file', file, file.name || 'audio.webm');
   upstreamForm.append('model', config.model);
 
-  const response = await fetch(`${config.baseUrl}/audio/transcriptions`, {
+  const response = await safeFetch(`${config.baseUrl}/audio/transcriptions`, {
     method: 'POST',
     headers: { authorization: `Bearer ${config.apiKey}` },
     body: upstreamForm,
