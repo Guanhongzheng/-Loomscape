@@ -25,7 +25,7 @@ describe('generateImages', () => {
 
   it('tops up an unknown provider that silently returns one image', async () => {
     let calls = 0;
-    const fetchOnce = vi.fn(async (n: number) => {
+    const fetchOnce = vi.fn(async (_n: number) => {
       calls += 1;
       return [shot(calls)]; // ignores n, one image per call
     });

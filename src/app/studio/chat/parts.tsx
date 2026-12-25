@@ -3,8 +3,8 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/field';
 import { Panel } from '@/components/studio/workbench';
-import { textOf } from '@/components/studio/chat-parts';
-import type { Message } from 'ai';
+import { messageImageUrls, messageTime, textOf } from '@/components/studio/chat-parts';
+import { isToolUIPart, type UIMessage } from 'ai';
 import type { RecallHit } from '@/lib/memory';
 import type { ChatSummary, ChatTurn } from '@/lib/chats';
 import { usedCitations } from '@/lib/rag';
@@ -19,7 +19,7 @@ export type Turn = {
   at: number;
   mode?: ChatMode;
   sources?: RecallHit[];
-  tools?: Message;
+  tools?: UIMessage;
   /** Data-URL thumbnails of what the user attached. Live turns only. */
   images?: string[];
 };
@@ -100,24 +100,22 @@ export function retrievalAnswer(hits: RecallHit[]): string {
  * single answer arrives as several assistant messages (text, tool call, text);
  * rendering each as its own bubble looked like the reply repeated itself.
  */
-export function cloudTurns(messages: Message[], sources: Map<number, RecallHit[]>): Turn[] {
+export function cloudTurns(messages: UIMessage[], sources: Map<number, RecallHit[]>): Turn[] {
   const out: Turn[] = [];
   let asked = 0;
 
   for (const message of messages) {
     const text = textOf(message).trim();
-    const isTool = (message.parts ?? []).some((part) => part.type === 'tool-invocation');
+    const isTool = (message.parts ?? []).some(isToolUIPart);
 
     if (message.role !== 'assistant') {
       asked += 1;
-      const images = (message.experimental_attachments ?? [])
-        .map((item) => (typeof item?.url === 'string' ? item.url : ''))
-        .filter(Boolean);
+      const images = messageImageUrls(message);
       out.push({
         id: message.id,
         role: 'user',
         text,
-        at: (message.createdAt ?? new Date()).getTime(),
+        at: messageTime(message),
         ...(images.length ? { images } : {}),
       });
       continue;
@@ -136,7 +134,7 @@ export function cloudTurns(messages: Message[], sources: Map<number, RecallHit[]
       id: message.id,
       role: 'assistant',
       text,
-      at: (message.createdAt ?? new Date()).getTime(),
+      at: messageTime(message),
       mode: 'cloud',
       tools: message,
       sources: sources.get(asked - 1),

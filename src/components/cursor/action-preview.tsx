@@ -72,7 +72,6 @@ export function CursorActionPreview({
   const copyable = Boolean(preview.text || preview.panels?.length);
   const isChart = Boolean(preview.chart);
   const isHandoff = Boolean(preview.destination);
-  const isStory = preview.destination === 'story' || Boolean(preview.panels?.length);
 
   return (
     <section

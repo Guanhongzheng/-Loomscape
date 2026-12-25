@@ -200,7 +200,7 @@ export function IntroExperience({ onEnter }: { onEnter: () => void }) {
     };
 
     const onScroll = () => {
-      const { list, current } = nearest();
+      const { current } = nearest();
       setIndex(current);
       const span = el.scrollWidth - el.clientWidth;
       flightRaw.set(span > 0 ? Math.min(Math.max(el.scrollLeft / span, 0), 1) : 0);

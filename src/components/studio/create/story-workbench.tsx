@@ -347,6 +347,10 @@ export default function StoryWorkbench() {
               <Download size={12} />
               下载 .md
             </Button>
+            <Button variant="soft" size="sm" className="mt-2 w-full" onClick={() => void keep()}>
+              <Save size={12} />
+              保存到作品库
+            </Button>
           </Panel>
         </div>
       </div>

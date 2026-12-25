@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       system: spec.system,
       prompt: spec.prompt,
       temperature: spec.temperature,
-      maxTokens: Math.min(spec.maxTokens, 900),
+      maxOutputTokens: Math.min(spec.maxTokens, 900),
     });
     const text = result.text.trim();
     if (!text) return jsonError('模型没有返回内容', 422);

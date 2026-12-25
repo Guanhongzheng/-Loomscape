@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Download, Film, Pause, Play, Scissors, Trash2, Upload } from 'lucide-react';
+import { Download, Film, Pause, Play, Scissors, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/controls';
 import { EmptyState, Panel } from '@/components/studio/workbench';

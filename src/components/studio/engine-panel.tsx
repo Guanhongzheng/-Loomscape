@@ -1,9 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { Select } from '@/components/ui/field';
 import { Segmented } from '@/components/ui/controls';
 import { Panel } from '@/components/studio/workbench';
 import { ModelGroup } from '@/components/studio/model-list';
@@ -34,9 +32,6 @@ import {
   type EnginePrefs,
   type GpuPrecision,
   type LocalModel,
-  type ModelRuntimeState,
-  type ResidentPool,
-  type ResidentInfo,
 } from '@/lib/engines';
 import {
   backendLabel,

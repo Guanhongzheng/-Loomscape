@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
-import type { Message } from 'ai';
+import { DefaultChatTransport, type UIMessage } from 'ai';
 import { Check, Copy, Loader2, RotateCcw, Save, Square, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/field';
 import { Segmented, Switch } from '@/components/ui/controls';
 import { EmptyState, Panel } from '@/components/studio/workbench';
 import { RichText } from '@/components/studio/rich-text';
+import { ToolBadges, messageTime, textOf } from '@/components/studio/chat-parts';
 import { confirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth';
@@ -33,7 +34,6 @@ import {
 import { composeRagContextByTokens } from '@/lib/rag';
 import { listRecentProjects, relativeTime, saveProject, type Project } from '@/lib/projects';
 import { useCursorHandoff } from '@/lib/cursor/handoff';
-import { cn } from '@/lib/cn';
 
 const TONES: Tone[] = ['克制', '明亮', '锋利'];
 
@@ -55,14 +55,6 @@ type LocalTurn = {
   at: number;
   mode?: 'local' | 'offline';
 };
-
-function textOf(message: Message): string {
-  const fromParts = (message.parts ?? [])
-    .filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('');
-  return fromParts || message.content || '';
-}
 
 const TEXT_DRAFT_PREFIX = 'loomscape:text-draft:v1:';
 
@@ -94,56 +86,43 @@ function reviveTurns(value: unknown): LocalTurn[] {
   });
 }
 
-/** JSON turns Message.createdAt into a string; restore the Date before useChat sees it. */
-function reviveMessages(value: unknown): Message[] {
+/** Restores both v7 UI messages and legacy saved `content` messages. */
+function reviveMessages(value: unknown): UIMessage[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
-    const row = item as Omit<Message, 'createdAt'> & { createdAt?: unknown };
+    const row = item as {
+      id?: unknown;
+      role?: unknown;
+      parts?: unknown;
+      content?: unknown;
+      metadata?: unknown;
+      createdAt?: unknown;
+    };
     if (typeof row.id !== 'string') return [];
-    if (!['system', 'user', 'assistant', 'data'].includes(row.role)) return [];
-    const createdAt =
-      typeof row.createdAt === 'string'
-        ? new Date(row.createdAt)
-        : row.createdAt instanceof Date
-          ? row.createdAt
-          : undefined;
+    if (row.role !== 'system' && row.role !== 'user' && row.role !== 'assistant') return [];
+    const parts = Array.isArray(row.parts)
+      ? row.parts
+      : typeof row.content === 'string' && row.content
+        ? [{ type: 'text', text: row.content }]
+        : [];
+    const metadata =
+      row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+        ? { ...(row.metadata as Record<string, unknown>) }
+        : {};
+    const createdAt = typeof row.createdAt === 'string' ? Date.parse(row.createdAt) : NaN;
+    if (!('createdAt' in metadata) && Number.isFinite(createdAt)) {
+      metadata.createdAt = createdAt;
+    }
     return [
       {
-        ...row,
-        content: typeof row.content === 'string' ? row.content : '',
-        createdAt:
-          createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt : undefined,
+        id: row.id,
+        role: row.role,
+        parts: parts as UIMessage['parts'],
+        ...(Object.keys(metadata).length ? { metadata } : {}),
       },
     ];
   });
-}
-
-function Tools({ message }: { message: Message }) {
-  const calls = (message.parts ?? []).filter((part) => part.type === 'tool-invocation');
-  if (!calls.length) return null;
-
-  return (
-    <div className="mt-3 flex flex-wrap gap-1.5">
-      {calls.map((part) => {
-        const invocation = (
-          part as { toolInvocation: { toolCallId: string; toolName: string; state: string } }
-        ).toolInvocation;
-        return (
-          <span
-            key={invocation.toolCallId}
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-micro tracking-wide text-muted shadow-[var(--shadow-inset-sm)]"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--copper))]/70" />
-            {invocation.toolName}
-            <span className="text-muted/60">
-              {invocation.state === 'result' ? 'done' : 'running'}
-            </span>
-          </span>
-        );
-      })}
-    </div>
-  );
 }
 
 export default function TextWorkbench() {
@@ -177,20 +156,20 @@ export default function TextWorkbench() {
   const localModel = findModel(prefs.textModelId);
   const system = useMemo(() => SYSTEM_PROMPT, []);
 
-  const { messages, append, reload, stop, status, setMessages, error } = useChat({
-    api: '/api/chat',
-    fetch: authFetch,
-    maxSteps: 3,
-    experimental_prepareRequestBody: ({ messages: current }) => ({
-      messages: current,
-      system,
-      temperature: tone === '锋利' ? 0.9 : tone === '明亮' ? 0.8 : 0.6,
-      baseUrl: endpoints.text.baseUrl,
-      apiKey: endpoints.text.apiKey,
-      model: endpoints.text.model,
-      wire: endpoints.text.shape,
+  const { messages, sendMessage, regenerate, stop, status, setMessages, error } = useChat({
+    transport: new DefaultChatTransport({
+      api: '/api/chat',
+      fetch: authFetch,
     }),
     onError: (err) => toast(err.message, 'error'),
+  });
+  const chatBody = () => ({
+    system,
+    temperature: tone === '锋利' ? 0.9 : tone === '明亮' ? 0.8 : 0.6,
+    baseUrl: endpoints.text.baseUrl,
+    apiKey: endpoints.text.apiKey,
+    model: endpoints.text.model,
+    wire: endpoints.text.shape,
   });
   const setMessagesRef = useRef(setMessages);
 
@@ -364,7 +343,10 @@ export default function TextWorkbench() {
       return;
     }
 
-    await append({ role: 'user', content: prompt });
+    await sendMessage(
+      { text: prompt, metadata: { createdAt: Date.now() } },
+      { body: chatBody() },
+    );
     void remember({ owner, kind: 'text', text: `${text}（${tone}）`, tags: ['text', tone] });
   };
 
@@ -409,7 +391,7 @@ export default function TextWorkbench() {
     role: 'user' | 'assistant';
     text: string;
     at: number;
-    tools?: Message;
+    tools?: UIMessage;
     mode?: 'local' | 'offline';
   }> =
     localMode || localTurns.length
@@ -418,7 +400,7 @@ export default function TextWorkbench() {
           id: message.id,
           role: message.role === 'assistant' ? 'assistant' : 'user',
           text: textOf(message),
-          at: (message.createdAt ?? new Date()).getTime(),
+          at: messageTime(message),
           tools: message.role === 'assistant' ? message : undefined,
         }));
 
@@ -615,7 +597,7 @@ export default function TextWorkbench() {
                           )}
                         </div>
 
-                        {turn.tools ? <Tools message={turn.tools} /> : null}
+                        {turn.tools ? <ToolBadges message={turn.tools} /> : null}
 
                         <div className="mt-3 flex items-center gap-1">
                           <span className="mr-auto font-mono text-micro uppercase tracking-[0.16em] text-muted/50">
@@ -651,7 +633,7 @@ export default function TextWorkbench() {
                               type="button"
                               onClick={() => {
                                 if (localMode) void generate();
-                                else void reload();
+                                else void regenerate({ body: chatBody() });
                               }}
                               className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-meta text-muted transition-colors hover:bg-[rgb(var(--surface))] hover:text-ink"
                             >

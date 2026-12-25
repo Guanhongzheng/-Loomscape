@@ -26,7 +26,7 @@ import { describeError } from './errors';
 import { createDownloadProgress } from './download-progress';
 import { residentCap, threadCap } from './scheduling';
 import { chatMessages, createReasoningFilter, createStopFilter, promptFor } from './local-prompts';
-import { isWeightRequest, listedWeightShards, weightFile } from './weights';
+import { listedWeightShards } from './weights';
 import {
   acquireModelLock,
   claimedElsewhere,
@@ -38,7 +38,6 @@ import {
   MODEL_CACHE_NAME,
   dropEntriesForRepo,
   dropEntry,
-  entriesForRepo,
   ensurePersistentStorage,
   isFresh,
   readEntries,
@@ -864,7 +863,7 @@ export async function streamLocal(options: {
 }): Promise<string> {
   const source = sourceFor(options.model, options.source);
   const mod = await runtime(source);
-  const { pipe, backend } = await loadPipeline(options.model, {
+  const { pipe } = await loadPipeline(options.model, {
     source,
     backendPreference: options.backendPreference,
     precision: options.precision,

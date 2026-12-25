@@ -42,7 +42,7 @@ const MOVES: Array<(subject: string) => DraftSection> = [
     title: '开场',
     body: `不要解释「${subject}」。从一个可以测量的细节开始：光落在哪个面上、门轴响了几次、空气里有什么味道。读者先进入空间，再接受信息。`,
   }),
-  (subject) => ({
+  (_subject) => ({
     title: '支点',
     body: '把最具体的那个名词放到句末。中文的句末是重力所在，最后两个字决定整段话的重心，前面所有的铺垫都为它让路。',
   }),

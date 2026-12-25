@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { streamText, tool } from 'ai';
+import { generateId, stepCountIs, streamText, tool } from 'ai';
 import { z } from 'zod';
 import { assertPublicUrlResolved, jsonError, originAllowed, resolve } from '@/lib/server/upstream';
 import { enforceRateLimit } from '@/lib/server/rate-limit';
@@ -130,13 +130,13 @@ export async function POST(request: NextRequest) {
     system,
     messages,
     temperature: typeof body.temperature === 'number' ? body.temperature : 0.7,
-    ...(requestedMaxTokens === undefined ? {} : { maxTokens: requestedMaxTokens }),
-    maxSteps: 3,
+    ...(requestedMaxTokens === undefined ? {} : { maxOutputTokens: requestedMaxTokens }),
+    stopWhen: stepCountIs(3),
     tools: {
       style_guide: tool({
         description:
           '取出某种语气的写作规则。当用户要求调整语气、或你需要确认该语气的具体写法时调用。',
-        parameters: z.object({
+        inputSchema: z.object({
           tone: z.enum(['克制', '明亮', '锋利']).describe('语气名称'),
         }),
         execute: async ({ tone }) => ({
@@ -146,14 +146,14 @@ export async function POST(request: NextRequest) {
       }),
       measure: tool({
         description: '统计一段文字的字数、段落数、最长句长度与预计朗读秒数，用于控制篇幅。',
-        parameters: z.object({
+        inputSchema: z.object({
           text: z.string().describe('需要测量的正文'),
         }),
         execute: async ({ text }) => measureText(text),
       }),
       title_variants: tool({
         description: '围绕一个主题给出若干标题备选，用于命名作品或章节。',
-        parameters: z.object({
+        inputSchema: z.object({
           subject: z.string().describe('主题或内容摘要'),
           count: z.number().min(1).max(5).optional().describe('需要几个备选，默认 3'),
         }),
@@ -162,8 +162,9 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  return result.toDataStreamResponse({
+  return result.toUIMessageStreamResponse({
     headers: { 'cache-control': 'no-store' },
-    getErrorMessage: (error) => (error instanceof Error ? error.message : '生成失败'),
+    generateMessageId: generateId,
+    messageMetadata: () => ({ createdAt: Date.now() }),
   });
 }

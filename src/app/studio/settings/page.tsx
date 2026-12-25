@@ -586,6 +586,8 @@ export default function SettingsPage() {
     setWipeOpen(false);
     await logout();
     toast('本地数据已清空', 'success');
+    // A full reload drops every module-level cache after the browser data wipe.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = '/';
   };
 

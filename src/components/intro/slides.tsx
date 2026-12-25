@@ -62,7 +62,6 @@ const STAGE_BASE =
   'intro-stage intro-palette grain relative flex w-full flex-col justify-start overflow-hidden rounded-[34px] border border-[rgb(var(--line))]/70 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_30px_70px_-46px_rgba(0,0,0,0.55)]';
 const STAGE_TALL = cn(STAGE_BASE, 'md:min-h-[clamp(460px,58vh,620px)]');
 const STAGE_WIDE = cn(STAGE_BASE, 'md:min-h-[clamp(360px,46vh,470px)]');
-const SLIDE_COLUMN = 'relative mx-auto flex min-h-full w-full max-w-[1200px] flex-col justify-center px-4 md:px-0';
 
 const TOOLS = [
   { key: 'text', name: '文本', icon: FileText, active: true },

@@ -26,6 +26,8 @@ export default function GlobalError({
           <Button variant="primary" size="md" onClick={reset}>
             重试
           </Button>
+          {/* A full document navigation resets the failed route boundary. */}
+          {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
           <Button variant="ghost" size="md" onClick={() => window.location.assign('/')}>
             回到首页
           </Button>

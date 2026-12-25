@@ -1,17 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Message } from 'ai';
+import type { UIMessage } from 'ai';
 import { cloudTurns, retrievalAnswer, sourceLabel, sourcesOf, timeAgo } from '@/app/studio/chat/parts';
 import type { ChatTurn } from '@/lib/chats';
 
 const hit = (id: string) => ({ record: { id, text: 't', source: undefined } }) as never;
 
-const message = (role: 'user' | 'assistant', text: string, id = text): Message =>
-  ({
-    id,
-    role,
-    content: text,
-    parts: [{ type: 'text', text }],
-  }) as unknown as Message;
+const message = (role: 'user' | 'assistant', text: string, id = text): UIMessage => ({
+  id,
+  role,
+  parts: [{ type: 'text', text }],
+});
 
 describe('cloudTurns', () => {
   it('keeps one bubble per exchange when a tool call splits the answer', () => {

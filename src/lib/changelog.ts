@@ -9,6 +9,15 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.16.0',
+    date: '2026-12-25',
+    items: [
+      { kind: 'refactor', text: '升级 AI SDK 7、Zod 4 与 Zustand 5，运行环境要求 Node 22 以上' },
+      { kind: 'fix', text: '聊天客户端迁移到 UIMessage 与 DefaultChatTransport，消息正文改由 parts 承载' },
+      { kind: 'fix', text: '聊天服务端改用 UI 消息流、inputSchema 与 stopWhen，OpenAI 兼容端点走 chat completions' },
+    ],
+  },
+  {
     version: '0.15.0',
     date: '2026-12-25',
     items: [

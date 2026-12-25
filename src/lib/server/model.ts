@@ -39,8 +39,7 @@ export function buildLanguageModel(config: {
   const provider = createOpenAI({
     baseURL: config.baseUrl,
     apiKey: config.apiKey,
-    compatibility: 'compatible',
     fetch: safeFetch,
   });
-  return provider(config.model);
+  return provider.chat(config.model);
 }

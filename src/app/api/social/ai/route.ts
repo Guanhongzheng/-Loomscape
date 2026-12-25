@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       system,
       messages,
       temperature: 0.6,
-      maxTokens,
+      maxOutputTokens: maxTokens,
     });
     const text = result.text.trim();
     if (!text) return jsonError('模型没有返回内容', 422);

@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
       system,
       prompt,
       temperature: 0,
-      maxTokens: 500,
+      maxOutputTokens: 500,
     });
     const steps = parsePlan(result.text);
     if (!steps.length) return jsonError('模型没有返回可执行计划', 422);

@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
         wire: body.wire,
       }),
       prompt: '只回复两个字：可用',
-      maxTokens: 16,
+      maxOutputTokens: 16,
       temperature: 0,
     });
     return Response.json({ text: text.trim() });

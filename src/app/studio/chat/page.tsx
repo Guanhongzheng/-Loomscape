@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useChat } from '@ai-sdk/react';
-import type { Message } from 'ai';
+import { DefaultChatTransport } from 'ai';
 import { Panel, WorkbenchHeader } from '@/components/studio/workbench';
 import { ShareToFriendDialog } from '@/components/studio/share-to-friend';
 import { Button } from '@/components/ui/button';
@@ -55,12 +55,9 @@ import { RetrievalDetails } from './retrieval-panel';
 import { IndexStatus } from './index-status';
 import {
   ChatSessionPanel,
-  SUGGESTIONS,
-  SourceList,
   cloudTurns,
   retrievalAnswer,
   sourcesOf,
-  timeAgo,
   type Turn,
 } from './parts';
 
@@ -108,7 +105,6 @@ export default function ChatWorkbench() {
   const customTitle = useRef('');
   const turnsRef = useRef<Turn[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const pendingContext = useRef('');
   // Retrieval is awaited before the transcript updates, so a fast double Enter
   // used to send the same question twice and the model answered its own echo.
   const sending = useRef(false);
@@ -117,28 +113,10 @@ export default function ChatWorkbench() {
   const localMode = prefs.textMode === 'local';
   const localModel = findModel(prefs.textModelId);
 
-  const { messages, append, stop, status, setMessages, error } = useChat({
-    api: '/api/chat',
-    fetch: authFetch,
-    maxSteps: 3,
-    experimental_prepareRequestBody: ({ messages: current }) => ({
-      messages: current,
-      system: buildSystem(pendingContext.current),
-      temperature: 0.7,
-      maxTokens: 1400,
-      baseUrl: endpoints.text.baseUrl,
-      apiKey: endpoints.text.apiKey,
-      model: endpoints.text.model,
-      visionModel: endpoints.text.visionModel ?? '',
-      vision: visionEndpointReady
-        ? {
-            baseUrl: endpoints.vision.baseUrl,
-            apiKey: endpoints.vision.apiKey,
-            model: endpoints.vision.model,
-            wire: endpoints.vision.shape,
-          }
-        : undefined,
-      wire: endpoints.text.shape,
+  const { messages, sendMessage, stop, status, setMessages, error } = useChat({
+    transport: new DefaultChatTransport({
+      api: '/api/chat',
+      fetch: authFetch,
     }),
     onError: (err) => toast(err.message, 'error'),
   });
@@ -205,8 +183,8 @@ export default function ChatWorkbench() {
           turns.map((turn) => ({
             id: turn.id || `turn-${turn.at ?? Date.now()}`,
             role: turn.role,
-            content: turn.text,
-            createdAt: new Date(Number.isFinite(turn.at) ? turn.at : Date.now()),
+            parts: [{ type: 'text' as const, text: turn.text }],
+            metadata: { createdAt: Number.isFinite(turn.at) ? turn.at : Date.now() },
           })),
         );
       } else {
@@ -456,20 +434,43 @@ export default function ChatWorkbench() {
     if (hits.length) {
       setCloudSources((rows) => new Map(rows).set(pair, hits));
     }
-    pendingContext.current = context;
     const outgoing = attachments;
     try {
-      await append(
-        { role: 'user', content: text },
-        outgoing.length
-          ? {
-              experimental_attachments: outgoing.map((item) => ({
-                name: item.name,
-                contentType: 'image/jpeg',
-                url: item.url,
-              })),
-            }
-          : undefined,
+      await sendMessage(
+        {
+          text,
+          metadata: { createdAt: Date.now() },
+          ...(outgoing.length
+            ? {
+                files: outgoing.map((item) => ({
+                  type: 'file' as const,
+                  mediaType: 'image/jpeg',
+                  filename: item.name,
+                  url: item.url,
+                })),
+              }
+            : {}),
+        },
+        {
+          body: {
+            system: buildSystem(context),
+            temperature: 0.7,
+            maxTokens: 1400,
+            baseUrl: endpoints.text.baseUrl,
+            apiKey: endpoints.text.apiKey,
+            model: endpoints.text.model,
+            visionModel: endpoints.text.visionModel ?? '',
+            vision: visionEndpointReady
+              ? {
+                  baseUrl: endpoints.vision.baseUrl,
+                  apiKey: endpoints.vision.apiKey,
+                  model: endpoints.vision.model,
+                  wire: endpoints.vision.shape,
+                }
+              : undefined,
+            wire: endpoints.text.shape,
+          },
+        },
       );
       if (outgoing.length) setAttachments([]);
     } finally {
