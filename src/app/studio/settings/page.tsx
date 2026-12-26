@@ -90,7 +90,7 @@ import {
 } from '@/lib/backup';
 import { describeError } from '@/lib/errors';
 import { CHANGELOG, latestChangelogVersion } from '@/lib/changelog';
-import { formatBytes } from '@/lib/engines';
+import { formatBytes, useEngines } from '@/lib/engines';
 import { relativeTime } from '@/lib/projects';
 import { cn } from '@/lib/cn';
 
@@ -241,7 +241,7 @@ function SettingsNavButton({
       {...props}
       {...magnetic}
       className={cn(
-        'group relative flex w-full items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 text-left text-body transition-colors',
+        'group relative flex w-full items-center gap-2 overflow-hidden rounded-control px-2.5 py-1.5 text-left text-body transition-colors',
         active
           ? 'font-medium text-[rgb(var(--surface))]'
           : 'text-muted hover:bg-[rgb(var(--sunken))]/55 hover:text-ink',
@@ -266,6 +266,7 @@ export default function SettingsPage() {
   const endpoints = useEndpoints((state) => state.endpoints);
   const health = useEndpoints((state) => state.health);
   const store = useEndpoints((state) => state.store);
+  const prefs = useEngines((state) => state.prefs);
 
   const [drafts, setDrafts] = useState(endpoints);
   const [testing, setTesting] = useState<Channel | null>(null);
@@ -608,6 +609,14 @@ export default function SettingsPage() {
 
   const activeIndex = Math.max(0, SETTINGS_SECTION_IDS.indexOf(activeSetting));
   const activeLabel = SETTING_ITEM_LABELS[activeSetting] ?? '';
+  const visibleChannels = CHANNELS.filter((channel) => {
+    if (channel.id === 'text') return prefs.textMode === 'api';
+    if (channel.id === 'embedding') return prefs.embeddingMode === 'api';
+    return true;
+  });
+  const activeChannel = visibleChannels.some((channel) => channel.id === openChannel)
+    ? openChannel
+    : (visibleChannels[0]?.id ?? 'image');
 
   return (
     <div>
@@ -618,7 +627,7 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="设置分区" className="hidden xl:block xl:h-full">
-          <div className="sticky top-4 flex flex-col gap-4 rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
+          <div className="sticky top-4 flex max-h-[calc(100vh-2rem)] flex-col gap-4 overflow-y-auto rounded-card border border-white/55 bg-white/45 p-3 shadow-[var(--shadow-neu-sm)] backdrop-blur-2xl">
             <div className="border-b border-[rgb(var(--line))]/55 px-2 pb-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-micro uppercase tracking-[0.18em] text-muted/55">
@@ -643,12 +652,11 @@ export default function SettingsPage() {
               const Icon = group.icon;
               return (
                 <div key={group.title}>
-                  <p className="mb-2 flex items-center gap-2 px-2 text-section font-semibold tracking-[0.01em] text-muted/85">
-                    <Icon
-                      size={14}
-                      strokeWidth={1.7}
-                      className="text-[rgb(var(--copper))]/75"
-                    />
+                  <p className="mb-1.5 flex items-center gap-2 px-2 text-large font-semibold tracking-[0.01em] text-ink/90">
+                    <span className="h-4 w-[3px] shrink-0 rounded-full bg-[rgb(var(--copper))]/70" />
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[rgb(var(--copper))]/25 bg-[rgb(var(--copper))]/10 text-[rgb(var(--copper))]">
+                      <Icon size={13} strokeWidth={1.9} />
+                    </span>
                     {group.title}
                   </p>
                   <div className="space-y-0.5">
@@ -723,17 +731,17 @@ export default function SettingsPage() {
         <Panel
           id="endpoints"
           title="模型通道"
-          hint="文本、嵌入、图像、语音与视觉统一配置；本地模型库在下方"
+          hint="文本与嵌入仅在来源选云端 API 时出现；图像、语音与视觉始终可用"
           className="scroll-mt-6"
         >
           <Segmented
             size="sm"
-            value={openChannel}
+            value={activeChannel}
             onChange={setOpenChannel}
-            options={CHANNELS.map((channel) => ({ value: channel.id, label: channel.title }))}
+            options={visibleChannels.map((channel) => ({ value: channel.id, label: channel.title }))}
           />
 
-          {CHANNELS.filter((channel) => channel.id === openChannel).map((channel) => {
+          {visibleChannels.filter((channel) => channel.id === activeChannel).map((channel) => {
             const draft = drafts[channel.id];
             const preset = PRESETS[channel.id].find((item) => item.id === draft.preset);
             const defaultKey = health.providers?.[draft.preset];

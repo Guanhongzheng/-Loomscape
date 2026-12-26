@@ -5,7 +5,7 @@
 Loomscape 是一个 **local-first** 的创作工作台。作品、聊天、记忆和密钥默认保存在浏览器本机，模型权重保存在 Cache Storage；云端账号用于资料同步和社交。没有配置模型时，界面会使用草案或本地能力降级，不会伪装成模型输出。
 
 - 仓库：<https://github.com/Guanhongzheng/-Loomscape>
-- 版本：`0.18.0`
+- 版本：`0.18.1`
 - 许可证：MIT
 
 ## 功能

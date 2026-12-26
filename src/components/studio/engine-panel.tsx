@@ -368,6 +368,7 @@ export function EnginePanel({ children }: { children?: ReactNode }) {
       : prefs.embeddingMode === 'api'
         ? '云端嵌入端点'
         : `哈希 · ${embedder?.dims ?? 192} 维`;
+  const hasLocal = prefs.textMode === 'local' || prefs.embeddingMode === 'local';
 
   const dropRetired = async () => {
     for (const row of retired) await removeModel(row.repo);
@@ -456,9 +457,14 @@ export function EnginePanel({ children }: { children?: ReactNode }) {
       <Panel
         id="models"
         title="本地模型"
-        hint="下载后点「加载」即选用；文本与嵌入可同时驻留，只有同一个内存池装不下才会卸掉另一侧"
+        hint={
+          hasLocal
+            ? '下载后点「加载」即选用；文本与嵌入可同时驻留，只有同一个内存池装不下才会卸掉另一侧'
+            : '当前没有使用本地模型；在模型来源选择本地模型后展开下载与加载控制'
+        }
         className="scroll-mt-6"
       >
+        {hasLocal ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div
@@ -595,18 +601,22 @@ export function EnginePanel({ children }: { children?: ReactNode }) {
             </p>
           ) : null}
 
-        <ModelGroup
-          title="文本模型"
-          models={LOCAL_TEXT}
-          accent={prefs.textMode === 'local'}
-          {...rowProps}
-        />
-        <ModelGroup
-          title="嵌入模型"
-          models={LOCAL_EMBEDDINGS}
-          accent={prefs.embeddingMode === 'local'}
-          {...rowProps}
-        />
+        {prefs.textMode === 'local' ? (
+          <ModelGroup
+            title="文本模型"
+            models={LOCAL_TEXT}
+            accent
+            {...rowProps}
+          />
+        ) : null}
+        {prefs.embeddingMode === 'local' ? (
+          <ModelGroup
+            title="嵌入模型"
+            models={LOCAL_EMBEDDINGS}
+            accent
+            {...rowProps}
+          />
+        ) : null}
 
         {retired.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-meta text-muted">
@@ -636,6 +646,14 @@ export function EnginePanel({ children }: { children?: ReactNode }) {
             : ''}
         </p>
         </div>
+        ) : (
+          <div className="rounded-control border border-dashed border-[rgb(var(--line))]/70 bg-white/20 px-4 py-5 text-meta leading-relaxed text-muted/70">
+            当前没有使用本地模型，本地模型库已折叠。
+            <a href="#engine" className="ml-1 text-[rgb(var(--copper))] hover:underline">
+              切换模型来源
+            </a>
+          </div>
+        )}
       </Panel>
     </>
   );

@@ -643,7 +643,7 @@ async function run() {
   });
   check(
     '设置目录标题与条目字号已放大',
-    directoryType.group >= 13.5 && directoryType.item >= 13,
+    directoryType.group >= 14.5 && directoryType.item >= 13 && directoryType.group > directoryType.item,
     JSON.stringify(directoryType),
   );
 
@@ -737,6 +737,36 @@ async function run() {
     `cores=${isolation.cores}`,
   );
 
+  const sourceTabs = page.locator('#engine [role="tablist"]');
+  const foldedUi = await page.evaluate(() => ({
+    localModels: document.querySelectorAll('#models [data-model]').length,
+    textTab: Array.from(document.querySelectorAll('#endpoints [role="tab"]')).some(
+      (node) => (node.textContent ?? '').trim() === '文本',
+    ),
+    foldedNote: document.querySelector('#models')?.innerText.includes('本地模型库已折叠') ?? false,
+  }));
+  check(
+    'API 模式折叠本地模型库',
+    foldedUi.localModels === 0 && foldedUi.foldedNote && foldedUi.textTab,
+    JSON.stringify(foldedUi),
+  );
+
+  await sourceTabs.nth(0).getByRole('tab', { name: '本地模型', exact: true }).click();
+  await page.waitForTimeout(350);
+  await sourceTabs.nth(1).getByRole('tab', { name: '本地', exact: true }).click();
+  await page.waitForTimeout(350);
+  const localUi = await page.evaluate(() => ({
+    localModels: document.querySelectorAll('#models [data-model]').length,
+    textTab: Array.from(document.querySelectorAll('#endpoints [role="tab"]')).some(
+      (node) => (node.textContent ?? '').trim() === '文本',
+    ),
+  }));
+  check(
+    '本地模式展开本地模型并折叠 API 通道',
+    localUi.localModels > 0 && !localUi.textTab,
+    JSON.stringify(localUi),
+  );
+
   const engineUi = await page.evaluate(() => {
     const text = document.body.innerText;
     const buttons = Array.from(document.querySelectorAll('button'))
@@ -772,6 +802,11 @@ async function run() {
   await page.waitForTimeout(300);
   const cpuText = await page.locator('[data-model="bge-m3"]').innerText();
   check('WASM 体积按 int8 计', /543\.0 MB · int8/.test(cpuText), cpuText.replace(/\n+/g, ' | ').slice(0, 90));
+
+  await sourceTabs.nth(0).getByRole('tab', { name: '云端 API', exact: true }).click();
+  await page.waitForTimeout(300);
+  await sourceTabs.nth(1).getByRole('tab', { name: '哈希', exact: true }).click();
+  await page.waitForTimeout(300);
 
   // The text workbench reads its engine from settings only.
   await page.goto(base + '/studio/text', { waitUntil: 'networkidle' });

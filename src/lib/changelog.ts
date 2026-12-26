@@ -9,6 +9,14 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.1',
+    date: '2026-12-26',
+    items: [
+      { kind: 'new', text: '设置目录分组标题增加强调条与图标底座，字号提升到 15px 并支持目录内部滚动' },
+      { kind: 'new', text: '模型来源选择云端 API 时折叠本地模型库，选择本地模型时折叠对应模型通道' },
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-12-26',
     items: [
