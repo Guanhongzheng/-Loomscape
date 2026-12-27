@@ -42,6 +42,8 @@ npm run dev
 
 仓库中的 `.env` 已包含本项目公开的 Supabase 客户端配置（URL 与 publishable key），克隆后即可注册、登录云端账号并使用云端社交。`.env` 只放公开的 `NEXT_PUBLIC_` 配置；需要设置模型密钥时，把 `.env.example` 复制为 `.env.local`（该文件不会被 Git 跟踪）。
 
+开发架构、常用命令、测试与发布流程见 [docs/development.md](docs/development.md)。
+
 ## 默认模型与 Key
 
 图像、嵌入、语音与视觉通道默认使用以下模型，统一走 SiliconFlow 兼容接口：
