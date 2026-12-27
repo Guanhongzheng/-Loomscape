@@ -9,6 +9,16 @@ export type ChangelogEntry = {
 /** The most recent release is always first. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.18.2',
+    date: '2026-12-27',
+    items: [
+      { kind: 'new', text: '六套色卡的浅色强调色统一到主题同色系，统计块、链接、语气提示与首页画布跟随当前主题' },
+      { kind: 'refactor', text: '图像、故事板、视频、语音工作台改为全高布局与内部滚动，图像提示词框支持自动增高' },
+      { kind: 'fix', text: '语音波形、首页加载光晕与应用图标不再残留固定铜色' },
+      { kind: 'refactor', text: '清理仓库中不应展示的自动生成开发说明与本地工具痕迹' },
+    ],
+  },
+  {
     version: '0.18.1',
     date: '2026-12-26',
     items: [

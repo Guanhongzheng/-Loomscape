@@ -19,7 +19,7 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void;
   className?: string;
   size?: 'sm' | 'md';
-  /** Lavender track instead of the inset grey, matching the overview cards. */
+  /** Soft theme tint instead of the inset grey, matching the overview cards. */
   tint?: boolean;
 }) {
   const id = useId();

@@ -72,11 +72,30 @@ export default function VoiceWorkbench() {
       const barWidth = Math.max((width - gap * (BARS - 1)) / BARS, 1.5);
       const center = height / 2;
 
+      // The canvas inherits the studio's current color card; read the same
+      // tokens as the surrounding panels so the waveform never keeps a
+      // hard-coded copper peak when the theme changes.
+      const readToken = (name: string, fallback: [number, number, number]) => {
+        const parts = getComputedStyle(canvas)
+          .getPropertyValue(name)
+          .trim()
+          .split(/\s+/)
+          .slice(0, 3)
+          .map(Number);
+        return parts.length === 3 && parts.every(Number.isFinite)
+          ? (parts as [number, number, number])
+          : fallback;
+      };
+      const base = readToken('--line', [58, 74, 99]);
+      const soft = readToken('--copper', [194, 182, 226]);
+
       levelsRef.current.forEach((level, index) => {
         const barHeight = Math.max(level * height * 0.86, 2);
         const x = index * (barWidth + gap);
         ctx.fillStyle =
-          index > BARS - 14 ? 'rgba(176,122,74,0.55)' : 'rgba(58,74,99,0.42)';
+          index > BARS - 14
+            ? `rgb(${soft.join(' ')} / 0.55)`
+            : `rgb(${base.join(' ')} / 0.42)`;
         ctx.beginPath();
         const radius = barWidth / 2;
         const y = center - barHeight / 2;
@@ -88,7 +107,15 @@ export default function VoiceWorkbench() {
     paint();
     const onResize = () => paint();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const paletteObserver = new MutationObserver(paint);
+    paletteObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'data-palette'],
+    });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      paletteObserver.disconnect();
+    };
   }, []);
 
   useEffect(() => {
@@ -241,11 +268,12 @@ export default function VoiceWorkbench() {
   };
 
   return (
-    <div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+    <div className="lg:h-full lg:min-h-0">
+      <div className="grid grid-cols-1 gap-5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
         <Panel
           title="录音"
+          className="flex min-h-0 flex-col lg:h-full"
+          bodyClassName="flex min-h-0 flex-1 flex-col overflow-y-auto"
           hint={recording ? '正在录制' : clip ? '已有一段录音' : '点击开始'}
           action={
             <span className="font-mono text-meta tabular-nums text-ink/70">
@@ -316,7 +344,11 @@ export default function VoiceWorkbench() {
           </div>
         </Panel>
 
-        <Panel title="朗读">
+        <Panel
+          title="朗读"
+          className="flex min-h-0 flex-col lg:h-full"
+          bodyClassName="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
           <Textarea
             rows={7}
             value={speechText}

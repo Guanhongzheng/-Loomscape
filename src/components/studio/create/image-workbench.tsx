@@ -52,6 +52,59 @@ const ASPECT_CLASS: Record<Aspect, string> = {
 };
 
 const IMAGE_DRAFT_PREFIX = 'loomscape:image-draft:v1:';
+const PROMPT_MIN_ROWS = 2;
+const PROMPT_MAX_HEIGHT = 200;
+
+/**
+ * Grow with content (both typed newlines and soft-wrapped lines) up to a fixed
+ * ceiling. Past the ceiling the field scrolls internally instead of pushing
+ * the page out of its viewport.
+ */
+function useAutoGrowPrompt(
+  ref: { current: HTMLTextAreaElement | null },
+  value: string,
+) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const measureTarget = el.parentElement ?? el;
+    let lastWidth = measureTarget.clientWidth;
+
+    const fit = () => {
+      const styles = window.getComputedStyle(el);
+      const lineHeight = Number.parseFloat(styles.lineHeight) || 21;
+      const padding =
+        (Number.parseFloat(styles.paddingTop) || 0) +
+        (Number.parseFloat(styles.paddingBottom) || 0);
+      const border =
+        (Number.parseFloat(styles.borderTopWidth) || 0) +
+        (Number.parseFloat(styles.borderBottomWidth) || 0);
+      const minHeight = lineHeight * PROMPT_MIN_ROWS + padding + border;
+
+      el.style.overflowY = 'hidden';
+      el.style.height = 'auto';
+      const contentHeight = el.scrollHeight + border;
+      const nextHeight = Math.min(Math.max(contentHeight, minHeight), PROMPT_MAX_HEIGHT);
+      el.style.height = `${nextHeight}px`;
+      el.style.overflowY = contentHeight > PROMPT_MAX_HEIGHT ? 'auto' : 'hidden';
+    };
+
+    fit();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', fit);
+      return () => window.removeEventListener('resize', fit);
+    }
+
+    const observer = new ResizeObserver(() => {
+      if (measureTarget.clientWidth === lastWidth) return;
+      lastWidth = measureTarget.clientWidth;
+      fit();
+    });
+    observer.observe(measureTarget);
+    return () => observer.disconnect();
+  }, [ref, value]);
+}
 
 type Shot = { id: string; src: string; mode: 'live' | 'offline'; prompt: string };
 
@@ -90,8 +143,11 @@ export default function ImageWorkbench() {
   const [draftReady, setDraftReady] = useState(false);
   const [shotsReady, setShotsReady] = useState(false);
   const shotsTouchedRef = useRef(false);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const ownerId = user?.id ?? null;
   const draftKey = ownerId ? `${IMAGE_DRAFT_PREFIX}${ownerId}` : null;
+
+  useAutoGrowPrompt(promptRef, prompt);
 
   // CogView and Stability return one image per request, so "4 张" is four calls.
   const perCall = imagesPerCall(endpoints.image);
@@ -289,12 +345,13 @@ export default function ImageWorkbench() {
   };
 
   return (
-    <div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <Panel title="描述">
+    <div className="lg:h-full lg:min-h-0">
+      <div className="grid grid-cols-1 gap-5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <div className="min-h-0 space-y-5 lg:flex lg:h-full lg:flex-col lg:gap-5 lg:space-y-0 lg:overflow-y-auto lg:pr-1">
+          <Panel title="描述" className="shrink-0">
             <Textarea
-              rows={6}
+              ref={promptRef}
+              rows={PROMPT_MIN_ROWS}
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
               placeholder="例如：亚麻质感的织物特写，侧逆光，冷灰与铜色，极简构图"
@@ -348,7 +405,11 @@ export default function ImageWorkbench() {
             </p>
           </Panel>
 
-          <Panel title="归档">
+          <Panel
+            title="归档"
+            className="lg:flex lg:min-h-[100px] lg:flex-1 lg:flex-col"
+            bodyClassName="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+          >
             {archive.length === 0 ? (
               <p className="text-small text-muted/75">还没有归档的画面。</p>
             ) : (
@@ -394,8 +455,8 @@ export default function ImageWorkbench() {
         <Panel
           title="画布"
           hint={shots.length ? `${shots.length} 张` : '等待生成'}
-          bodyClassName="p-5"
-          className="min-h-[560px]"
+          bodyClassName="flex min-h-0 flex-1 flex-col overflow-y-auto p-5"
+          className="flex min-h-[420px] flex-col lg:h-full lg:min-h-0"
         >
           {busy ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -408,7 +469,11 @@ export default function ImageWorkbench() {
               ))}
             </div>
           ) : shots.length === 0 ? (
-            <EmptyState title="画布是空的" />
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <div className="w-full">
+                <EmptyState title="画布是空的" />
+              </div>
+            </div>
           ) : (
             <div
               className={`grid gap-4 ${

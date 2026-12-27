@@ -174,9 +174,9 @@ export default function StoryWorkbench() {
   const chars = panels.reduce((sum, panel) => sum + panel.text.length, 0);
 
   return (
-    <div>
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <div className="space-y-5">
+    <div className="lg:h-full lg:min-h-0">
+      <div className="grid grid-cols-1 gap-5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1">
           <Panel bodyClassName="p-5">
             <Input
               value={title}
@@ -297,8 +297,12 @@ export default function StoryWorkbench() {
           </button>
         </div>
 
-        <div className="flex flex-col gap-5">
-          <Panel className="flex-1" title="结构">
+        <div className="flex min-h-0 flex-col gap-5 lg:h-full">
+          <Panel
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClassName="min-h-0 flex-1 overflow-y-auto"
+            title="结构"
+          >
             {archive.length === 0 ? (
               <p className="text-small leading-relaxed text-muted/75">暂无归档画面。</p>
             ) : (

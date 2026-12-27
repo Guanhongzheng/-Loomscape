@@ -14,7 +14,8 @@
   --muted: 112 103 124;
   --line: 215 209 220;
   --accent: 110 97 145;
-  --copper: 185 175 216;
+  /* Secondary accent = the light, same-hue variant of accent. */
+  --copper: 186 175 216;
 
   /* Fallbacks for tokens that are only read by the homepage canvas and the
      workspace dark scope. The default copies the moon-sand palette above. */
@@ -32,7 +33,7 @@
   --pal-night-line: 82 69 106;
   --pal-night-skeleton: 56 47 73;
   --pal-night-accent: 164 146 212;
-  --pal-night-copper: 197 181 227;
+  --pal-night-copper: 194 182 226;
   --pal-night-glow-a: 126 103 184;
   --pal-night-glow-b: 188 146 104;
   --pal-night-grad-a: 36 27 50;
@@ -99,10 +100,10 @@ body {
 .studio-bg {
   background-color: #f2eeea;
   background-image:
-    radial-gradient(1000px 700px at -8% -12%, rgb(185 175 216 / 0.34), transparent 60%),
+    radial-gradient(1000px 700px at -8% -12%, rgb(186 175 216 / 0.34), transparent 60%),
     radial-gradient(900px 700px at 104% -8%, rgb(61 54 72 / 0.1), transparent 58%),
     radial-gradient(620px 520px at 62% 24%, rgb(215 209 220 / 0.32), transparent 62%),
-    radial-gradient(520px 440px at 38% 76%, rgb(185 175 216 / 0.22), transparent 62%),
+    radial-gradient(520px 440px at 38% 76%, rgb(186 175 216 / 0.22), transparent 62%),
     radial-gradient(950px 700px at 50% 120%, rgb(215 209 220 / 0.4), transparent 62%),
     linear-gradient(150deg, #f8f4ef 0%, #ece6f2 46%, #f2eeea 100%);
   box-shadow: inset 0 0 190px rgb(61 54 72 / 0.08);
@@ -822,7 +823,7 @@ html.intro-chrome-active .boot-curtain {
   overflow: hidden;
   background:
     radial-gradient(90% 70% at 50% 42%, rgb(255 255 255 / 0.9), transparent 62%),
-    radial-gradient(60% 50% at 18% 82%, rgb(176 122 74 / 0.09), transparent 68%),
+    radial-gradient(60% 50% at 18% 82%, rgb(var(--copper) / 0.09), transparent 68%),
     rgb(var(--paper));
   opacity: 1;
   visibility: visible;

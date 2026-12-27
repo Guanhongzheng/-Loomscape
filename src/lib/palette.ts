@@ -4,6 +4,11 @@
  * dark, and only the hue/family changes. Every token is an `R G B` triplet so
  * components can layer it with any alpha.
  *
+ * `copper` is kept as the field name for compatibility, but it now means the
+ * soft accent: the same theme hue as `accent`, lifted toward the surface so it
+ * can tint cards, links, display type and pills without introducing a second
+ * colour family. Every palette keeps the pair in the same hue family.
+ *
  * Keep `palette.test.ts` in sync when tuning these values. It checks the text
  * contrast of the generated light and night surfaces before a palette ships.
  */
@@ -66,7 +71,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '112 103 124',
       line: '215 209 220',
       accent: '110 97 145',
-      copper: '185 175 216',
+      copper: '186 175 216',
       stage: '247 243 251',
     },
     night: {
@@ -83,7 +88,7 @@ export const PALETTES: readonly Palette[] = [
       line: '82 69 106',
       skeleton: '56 47 73',
       accent: '164 146 212',
-      copper: '197 181 227',
+      copper: '194 182 226',
       glowA: '126 103 184',
       glowB: '188 146 104',
       gradA: '36 27 50',
@@ -104,7 +109,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '96 112 134',
       line: '208 219 233',
       accent: '72 104 151',
-      copper: '191 173 144',
+      copper: '175 192 216',
       stage: '243 247 252',
     },
     night: {
@@ -121,7 +126,7 @@ export const PALETTES: readonly Palette[] = [
       line: '70 88 111',
       skeleton: '49 63 81',
       accent: '126 178 233',
-      copper: '214 190 150',
+      copper: '168 203 240',
       glowA: '82 129 191',
       glowB: '188 152 101',
       gradA: '27 42 61',
@@ -142,7 +147,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '85 113 99',
       line: '208 223 214',
       accent: '43 110 90',
-      copper: '188 163 118',
+      copper: '175 216 204',
       stage: '244 250 245',
     },
     night: {
@@ -159,7 +164,7 @@ export const PALETTES: readonly Palette[] = [
       line: '60 91 80',
       skeleton: '45 67 58',
       accent: '112 208 170',
-      copper: '226 195 136',
+      copper: '178 230 209',
       glowA: '64 148 119',
       glowB: '188 145 89',
       gradA: '26 48 41',
@@ -180,7 +185,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '126 105 86',
       line: '231 217 202',
       accent: '143 84 39',
-      copper: '196 164 121',
+      copper: '216 193 175',
       stage: '251 245 236',
     },
     night: {
@@ -197,7 +202,7 @@ export const PALETTES: readonly Palette[] = [
       line: '107 82 61',
       skeleton: '74 56 40',
       accent: '238 168 96',
-      copper: '235 201 158',
+      copper: '245 205 163',
       glowA: '179 112 55',
       glowB: '158 104 54',
       gradA: '56 38 25',
@@ -218,7 +223,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '127 102 116',
       line: '231 213 223',
       accent: '139 69 107',
-      copper: '199 158 167',
+      copper: '216 175 197',
       stage: '252 243 248',
     },
     night: {
@@ -235,7 +240,7 @@ export const PALETTES: readonly Palette[] = [
       line: '106 73 93',
       skeleton: '73 51 64',
       accent: '234 146 190',
-      copper: '236 183 172',
+      copper: '239 169 204',
       glowA: '167 95 133',
       glowB: '177 111 149',
       gradA: '54 34 49',
@@ -256,7 +261,7 @@ export const PALETTES: readonly Palette[] = [
       muted: '103 110 122',
       line: '216 219 224',
       accent: '84 92 109',
-      copper: '183 180 173',
+      copper: '175 188 216',
       stage: '245 246 248',
     },
     night: {
@@ -273,7 +278,7 @@ export const PALETTES: readonly Palette[] = [
       line: '75 79 89',
       skeleton: '52 55 63',
       accent: '176 190 214',
-      copper: '207 192 168',
+      copper: '188 200 220',
       glowA: '118 128 146',
       glowB: '154 139 122',
       gradA: '38 41 48',

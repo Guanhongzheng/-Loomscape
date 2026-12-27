@@ -127,7 +127,7 @@ export function WeaveCanvas({
           uTime: { value: 0 },
           uPointer: { value: new THREE.Vector2(0, 0) },
           uInk: { value: new THREE.Color('#8f84b5') },
-          uCopper: { value: new THREE.Color('#d2aa86') },
+          uCopper: { value: new THREE.Color('#c2b6e2') },
           uOpacity: { value: 0.24 },
         },
         vertexShader: /* glsl */ `

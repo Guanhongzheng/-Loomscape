@@ -38,6 +38,26 @@ function contrast(foreground: string, background: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+function hue(value: string) {
+  const [red, green, blue] = parseTriplet(value).map((channel) => channel / 255);
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+  if (delta === 0) return 0;
+  const sector =
+    max === red
+      ? ((green - blue) / delta) % 6
+      : max === green
+        ? (blue - red) / delta + 2
+        : (red - green) / delta + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+function hueDistance(first: string, second: string) {
+  const difference = Math.abs(hue(first) - hue(second));
+  return Math.min(difference, 360 - difference);
+}
+
 describe('color cards', () => {
   it('has unique, resolvable palettes with readable light and night surfaces', () => {
     expect(new Set(PALETTES.map((palette) => palette.id)).size).toBe(PALETTES.length);
@@ -64,6 +84,24 @@ describe('color cards', () => {
         [palette.night.bg, palette.night.accent, 'night button text / accent'],
       ] as const) {
         expect(contrast(foreground, background), `${palette.id} ${label}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('keeps the soft accent in the theme hue family and lighter than accent', () => {
+    for (const palette of PALETTES) {
+      const pairs = [
+        ['light', palette.light.accent, palette.light.copper],
+        ['night', palette.night.accent, palette.night.copper],
+      ] as const;
+
+      for (const [mode, accent, soft] of pairs) {
+        // The secondary tone is what tints cards, links, homepage type and
+        // tone pills. A different hue there reads as an unrelated gold accent.
+        expect(hueDistance(accent, soft), `${palette.id} ${mode} hue`).toBeLessThanOrEqual(12);
+        expect(luminance(soft), `${palette.id} ${mode} lightness`).toBeGreaterThan(
+          luminance(accent),
+        );
       }
     }
   });

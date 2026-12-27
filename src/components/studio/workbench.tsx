@@ -91,11 +91,13 @@ export function EmptyState({
   description,
   action,
   compact = false,
+  className,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
   compact?: boolean;
+  className?: string;
 }) {
   return (
     <div
@@ -103,6 +105,7 @@ export function EmptyState({
       className={cn(
         'flex flex-col items-center justify-center rounded-card border border-dashed border-white/70 bg-white/30 px-6 text-center backdrop-blur-md',
         compact ? 'py-6' : 'py-10',
+        className,
       )}
     >
       <div className="flex gap-1.5">
